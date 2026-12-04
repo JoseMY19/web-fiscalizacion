@@ -17,6 +17,8 @@ import { EyeIcon } from '../../components/icons/Icons';
 import { formatearFecha, hoyLocal } from '../../lib/fechas';
 import { cn } from '../../lib/cn';
 import { DocumentosCoactiva } from './DocumentosCoactiva';
+import { useConfirm } from '../../context/ConfirmContext';
+import { AccionCanceladaError, conAvisoDePlazo } from '../../lib/plazoEnCurso';
 import {
   estadoCoactivo,
   LABEL_CLASE_SUSPENSION,
@@ -70,7 +72,7 @@ export const CoactivaPanel: React.FC<Props> = ({ actoFirmeId, onClose, onCambio 
       setMensaje({ type: 'success', text: exito });
       ok = true;
     } catch (err: any) {
-      setMensaje({ type: 'error', text: err.message || 'No se pudo completar la acción.' });
+      if (!(err instanceof AccionCanceladaError)) setMensaje({ type: 'error', text: err.message || 'No se pudo completar la acción.' });
     } finally {
       await recargar();
       onCambio();
@@ -257,12 +259,13 @@ const FormIniciar: React.FC<{ c: CasoCoactivoItem; accion: string | null; ejecut
   const [ejecutor, setEjecutor] = useState('');
   const hoy = hoyLocal();
   const s = c.situacion;
+  const confirmar = useConfirm();
   return (
     <div>
       {s.estado === 'EN_ESPERA' ? (
-        <Alert type="info" className="mb-[8px]!">
-          Espera de 90 días desde la firmeza ({formatearFecha(c.fechaFirmeza)}) por si el administrado va a lo contencioso: se puede iniciar desde
-          el <strong>{formatearFecha(s.habilitadoDesde)}</strong> (faltan {s.diasParaHabilitar} días).
+        <Alert type="warning" className="mb-[8px]!">
+          Espera de 90 días desde la firmeza ({formatearFecha(c.fechaFirmeza)}) por si el administrado va a lo contencioso: lo recomendable es iniciar desde
+          el <strong>{formatearFecha(s.habilitadoDesde)}</strong> (faltan {s.diasParaHabilitar} días). Si inicias antes, se te pedirá confirmar y quedará registrado.
         </Alert>
       ) : (
         <div className="text-[12px] text-text-muted mb-[6px]">Espera de 90 días cumplida el {formatearFecha(s.habilitadoDesde)}.</div>
@@ -286,7 +289,15 @@ const FormIniciar: React.FC<{ c: CasoCoactivoItem; accion: string | null; ejecut
         onClick={() =>
           ejecutar(
             'iniciar',
-            () => CoactivaApi.iniciar(c.actoFirmeId, { numeroExpedienteCoactivo: numero.trim(), fechaInicio: fecha, ejecutorNombre: ejecutor.trim() || undefined }),
+            () =>
+              conAvisoDePlazo(confirmar, (confirmarPlazo) =>
+                CoactivaApi.iniciar(c.actoFirmeId, {
+                  numeroExpedienteCoactivo: numero.trim(),
+                  fechaInicio: fecha,
+                  ejecutorNombre: ejecutor.trim() || undefined,
+                  confirmarPlazo,
+                }),
+              ),
             'Expediente coactivo iniciado. Registra el requerimiento de pago (REC 1).',
           )
         }
@@ -324,6 +335,7 @@ const FormRec: React.FC<{ c: CasoCoactivoItem; accion: string | null; ejecutar: 
   const [pdfs, setPdfs] = useState<File[]>([]);
   const [otraCausal, setOtraCausal] = useState(false);
   const hoy = hoyLocal();
+  const confirmar = useConfirm();
 
   useEffect(() => setNumeroRec(String(c.situacion.siguienteRec)), [c.situacion.siguienteRec]);
 
@@ -394,16 +406,19 @@ const FormRec: React.FC<{ c: CasoCoactivoItem; accion: string | null; ejecutar: 
             const ok = await ejecutar(
               'rec',
               () =>
-                CoactivaApi.registrarResolucion(e.id, {
-                  numeroRec: Number(numeroRec),
-                  tipo,
-                  formaMedidaCautelar: tipo === 'MEDIDA_CAUTELAR' ? forma : undefined,
-                  detalle: detalle.trim() || undefined,
-                  descripcion: descripcion.trim() || undefined,
-                  otraCausal: esOtraCausal || undefined,
-                  fechaEmision: fecha,
-                  archivos: pdfs,
-                }),
+                conAvisoDePlazo(confirmar, (confirmarPlazo) =>
+                  CoactivaApi.registrarResolucion(e.id, {
+                    numeroRec: Number(numeroRec),
+                    tipo,
+                    formaMedidaCautelar: tipo === 'MEDIDA_CAUTELAR' ? forma : undefined,
+                    detalle: detalle.trim() || undefined,
+                    descripcion: descripcion.trim() || undefined,
+                    otraCausal: esOtraCausal || undefined,
+                    fechaEmision: fecha,
+                    archivos: pdfs,
+                    confirmarPlazo,
+                  }),
+                ),
               `REC ${numeroRec} registrada. Registra su notificación cuando se entregue.`,
             );
             if (ok) {

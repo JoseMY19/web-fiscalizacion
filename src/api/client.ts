@@ -3,6 +3,18 @@
 // Sin barra final: si se compila con "http://servidor:3010/", las rutas saldrían como "//auth/login" y el servidor respondería 404.
 export const BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:3000').replace(/\/+$/, '');
 
+/** Error de una llamada al servidor: además del mensaje, trae el estado HTTP y el `code` que a veces manda el servidor. */
+export class ApiError extends Error {
+  constructor(
+    mensaje: string,
+    readonly status: number,
+    readonly codigo?: string,
+  ) {
+    super(mensaje);
+    this.name = 'ApiError';
+  }
+}
+
 /** Mensajes técnicos del servidor ("Cannot POST /x", errores de red…) que el usuario no debe ver tal cual. */
 export const MENSAJE_SIN_SERVIDOR = 'No se pudo comunicar con el servidor. Intenta de nuevo o avisa al administrador del sistema.';
 
@@ -108,9 +120,11 @@ export async function apiClient<T = any>(
     }
 
     let errorMsg = `Error ${res.status}: ${res.statusText}`;
+    let codigo: string | undefined;
     try {
       const errJson = await res.json();
       errorMsg = errJson.message || errJson.detalle || JSON.stringify(errJson);
+      if (typeof errJson.code === 'string') codigo = errJson.code;
     } catch {
       const errText = await res.text().catch(() => '');
       if (errText) errorMsg = errText;
@@ -125,7 +139,7 @@ export async function apiClient<T = any>(
     // "Cannot POST /ruta" es la respuesta de Nest cuando la ruta no existe: es un problema de configuración, no del usuario.
     if (/^Cannot (GET|POST|PUT|PATCH|DELETE) /.test(errorMsg)) errorMsg = MENSAJE_SIN_SERVIDOR;
 
-    throw new Error(errorMsg);
+    throw new ApiError(errorMsg, res.status, codigo);
   }
 
   if (res.status === 204) return null as unknown as T;

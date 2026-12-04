@@ -5,6 +5,7 @@ import { Buscador, EstadoPunto, SegmentedTabs, TABLA } from '../../components/co
 import { FileTextIcon } from '../../components/icons/Icons';
 import { formatearFecha, formatearFechaHora, hoyLocal } from '../../lib/fechas';
 
+import { Paginado } from '../../components/common/Paginacion';
 type Filtro = 'todos' | 'campo' | 'subgerencia';
 
 /** Las actas que los fiscalizadores llevan a campo (cada una con su número preimpreso). */
@@ -142,7 +143,9 @@ export const SalidasTab: React.FC = () => {
 
       {visibles.length > 0 && (
         <div className="overflow-x-auto">
-          <table className={TABLA.tabla}>
+          <Paginado items={visibles}>
+            {(enPagina) => (
+              <table className={TABLA.tabla}>
             <thead>
               <tr className={TABLA.encabezado}>
                 <th className={TABLA.th}>Documento</th>
@@ -153,7 +156,7 @@ export const SalidasTab: React.FC = () => {
               </tr>
             </thead>
             <tbody>
-              {visibles.map((d) => (
+              {enPagina.map((d) => (
                 <tr key={d.clave} className={TABLA.fila}>
                   <td className={TABLA.td}>
                     <div className="text-[14px] font-bold text-midnight-900">{d.tipo}</div>
@@ -196,6 +199,8 @@ export const SalidasTab: React.FC = () => {
               ))}
             </tbody>
           </table>
+            )}
+          </Paginado>
         </div>
       )}
 

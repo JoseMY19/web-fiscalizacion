@@ -49,7 +49,7 @@ export const ConfirmProvider: React.FC<{ children: React.ReactNode }> = ({ child
           </>
         }
       >
-        <p className="text-[14px] text-text-main leading-[1.5]">{options?.message}</p>
+        <p className="text-[14px] text-text-main leading-[1.5] whitespace-pre-line">{options?.message}</p>
       </Modal>
     </ConfirmContext.Provider>
   );

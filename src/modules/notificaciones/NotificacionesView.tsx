@@ -11,6 +11,7 @@ import { socket } from '../../lib/socket';
 import { TarjetaCedula } from './TarjetaCedula';
 import type { BandejaCedulas } from './notificacionesUi';
 
+import { Paginado } from '../../components/common/Paginacion';
 export const NotificacionesView: React.FC = () => {
   const [tab, setTab] = useState<BandejaCedulas>('pendientes');
   // Las dos bandejas se cargan juntas para cambiar de pestaña sin esperar.
@@ -188,7 +189,7 @@ export const NotificacionesView: React.FC = () => {
           </div>
         ) : (
           <div className="flex flex-col gap-[12px]">
-            {cedulas.map((notif, i) =>
+            <Paginado items={cedulas}>{(enPagina) => <>{enPagina.map((notif, i) =>
               tab === 'pendientes' ? (
                 <TarjetaCedula
                   key={notif.id}
@@ -221,7 +222,7 @@ export const NotificacionesView: React.FC = () => {
                   ]}
                 />
               ),
-            )}
+            )}</>}</Paginado>
           </div>
         )}
       </div>

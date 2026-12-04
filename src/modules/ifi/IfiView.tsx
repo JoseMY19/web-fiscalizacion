@@ -41,6 +41,8 @@ import { formatearFecha, formatearFechaHora, hoyLocal } from '../../lib/fechas';
 import { LABEL_FOTO_ACTA } from '../resoluciones/resolucionUi';
 import { FileTextIcon, RefreshCwIcon, EyeIcon, PenToolIcon, CheckIcon, PrinterIcon } from '../../components/icons/Icons';
 
+import { Paginado } from '../../components/common/Paginacion';
+import { EntregarA } from '../../components/common/EntregarA';
 /**
  * Secuencia real de pasos SP4, derivada de leer los use-cases del backend
  * (no inventada): ver comentarios en cada paso más abajo para el porqué de
@@ -189,6 +191,11 @@ export const IfiView: React.FC = () => {
     numero: '',
   });
   const [fechaNotificacion, setFechaNotificacion] = useState(hoyLocal());
+  // Al notificar el IFI termina la instrucción: hay que decir a quién pasa el expediente (Resolución).
+  const [destinatarioIfi, setDestinatarioIfi] = useState('');
+  // Si el IFI recomendó archivar, el caso queda en Instrucción: no se entrega a nadie.
+  const archivarIfi = detalleExp?.expedienteId === notificarModal.expId && detalleExp?.recomendacion === 'ARCHIVAR';
+  const [comentarioIfi, setComentarioIfi] = useState('');
 
   const [firmarModal, setFirmarModal] = useState<{ isOpen: boolean; expId: string; numero: string }>({
     isOpen: false,
@@ -479,9 +486,15 @@ export const IfiView: React.FC = () => {
       setMessage({ type: 'error', text: 'La fecha de notificación no puede estar vacía ni ser una fecha futura.' });
       return;
     }
+    if (!archivarIfi && !destinatarioIfi) {
+      setMessage({ type: 'error', text: 'Elige a quién se entrega el expediente para la Resolución.' });
+      return;
+    }
     setActionLoading(true);
     try {
-      await IfiApi.notificarIfi(notificarModal.expId, fechaNotificacion);
+      await IfiApi.notificarIfi(notificarModal.expId, fechaNotificacion, archivarIfi ? undefined : destinatarioIfi, comentarioIfi);
+      setDestinatarioIfi('');
+      setComentarioIfi('');
       const numero = notificarModal.numero;
       setNotificarModal({ isOpen: false, expId: '', numero: '' });
       // cargar() limpia el mensaje al empezar: el aviso de éxito va después.
@@ -586,13 +599,13 @@ export const IfiView: React.FC = () => {
           </div>
         ) : (
           <div className="flex flex-col gap-[12px]">
-            {visibles.map((e, i) =>
+            <Paginado items={visibles}>{(enPagina) => <>{enPagina.map((e, i) =>
               filtro === 'esperando' ? (
                 <TarjetaEsperandoNc key={e.expedienteId} expediente={e} indice={i} onCambio={cargar} />
               ) : (
                 <TarjetaIfi key={e.expedienteId} expediente={e} indice={i} onVer={() => setDetalleExp(e)} />
               ),
-            )}
+            )}</>}</Paginado>
           </div>
         )}
       </div>
@@ -1080,6 +1093,17 @@ export const IfiView: React.FC = () => {
           onChange={(e) => setFechaNotificacion(e.target.value)}
           helperText="La fecha real en que el administrado recibió el IFI. No puede ser una fecha futura."
         />
+        {archivarIfi ? (
+          <p className="text-[13px] text-text-secondary mt-[14px] mb-0">El IFI recomienda <strong>archivar</strong>: el expediente queda en Instrucción y no se entrega a nadie.</p>
+        ) : (
+        <EntregarA
+            etapa="Resolución"
+            destinatarioId={destinatarioIfi}
+            comentario={comentarioIfi}
+            onDestinatario={setDestinatarioIfi}
+            onComentario={setComentarioIfi}
+          />
+        )}
       </Modal>
 
       {/* Modal Documentos Adjuntos del IFI */}

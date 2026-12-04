@@ -10,6 +10,7 @@ import { CheckCircleIcon, EyeIcon, PlusIcon, RefreshCwIcon } from '../../compone
 import { CaducidadPanel } from './CaducidadPanel';
 import { ETIQUETA_PASO_CADUCIDAD, textoPlazoCaducidad, textoResultadoCaducidad } from './caducidadUi';
 
+import { Paginado } from '../../components/common/Paginacion';
 type Pestana = keyof BandejaCaducidad;
 
 const PESTANAS: { clave: Pestana; titulo: string; ayuda: string }[] = [
@@ -151,7 +152,9 @@ const EstadoCelda: React.FC<{ variante: Variante; children: React.ReactNode }> =
 
 const TablaCaducidad: React.FC<{ filas: CaducidadExpedienteItem[]; onVer: (id: string) => void }> = ({ filas, onVer }) => (
   <div className="overflow-x-auto">
-    <table className={TABLA.tabla}>
+    <Paginado items={filas}>
+      {(enPagina) => (
+        <table className={TABLA.tabla}>
       <thead>
         <tr className={TABLA.encabezado}>
           <th className={TABLA.th}>Expediente</th>
@@ -162,7 +165,7 @@ const TablaCaducidad: React.FC<{ filas: CaducidadExpedienteItem[]; onVer: (id: s
         </tr>
       </thead>
       <tbody>
-        {filas.map((e) => {
+        {enPagina.map((e) => {
           const plazo = textoPlazoCaducidad(e);
           const estado = textoResultadoCaducidad(e);
           return (
@@ -194,6 +197,8 @@ const TablaCaducidad: React.FC<{ filas: CaducidadExpedienteItem[]; onVer: (id: s
         })}
       </tbody>
     </table>
+      )}
+    </Paginado>
   </div>
 );
 

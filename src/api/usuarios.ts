@@ -108,7 +108,8 @@ async function descargarImagen(ruta: string): Promise<string | null> {
   const token = getToken();
   try {
     const res = await fetch(`${BASE_URL}${ruta}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
-    if (!res.ok) return null;
+    // 204 = la persona no tiene foto (no es un error).
+    if (!res.ok || res.status === 204) return null;
     return URL.createObjectURL(await res.blob());
   } catch {
     return null;

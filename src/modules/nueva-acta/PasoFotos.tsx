@@ -1,0 +1,75 @@
+import React, { useEffect, useMemo } from 'react';
+import { Alert } from '../../components/common/Common';
+import { TipoFotoActa } from '../../api/digitalizacion';
+import { Seccion } from './campos';
+import { FormNuevaActa, fotosEsperadas } from './tipos';
+
+interface Props {
+  form: FormNuevaActa;
+  onCambio: (p: Partial<FormNuevaActa>) => void;
+}
+
+const Miniatura: React.FC<{ archivo: File; onQuitar: () => void }> = ({ archivo, onQuitar }) => {
+  const url = useMemo(() => URL.createObjectURL(archivo), [archivo]);
+  useEffect(() => () => URL.revokeObjectURL(url), [url]);
+  return (
+    <div className="relative w-[96px] h-[96px] rounded-sm overflow-hidden border border-border bg-bg-subtle">
+      <img src={url} alt={archivo.name} className="w-full h-full object-cover" />
+      <button
+        type="button"
+        onClick={onQuitar}
+        title="Quitar"
+        className="absolute top-[2px] right-[2px] w-[22px] h-[22px] rounded-full bg-black/60 text-white border-0 cursor-pointer text-[13px] leading-none"
+      >
+        ×
+      </button>
+    </div>
+  );
+};
+
+/** Fotos o escaneos de las actas en papel (con las firmas). Son la evidencia que verá el validador. */
+export const PasoFotos: React.FC<Props> = ({ form, onCambio }) => {
+  const esperadas = fotosEsperadas(form);
+
+  const agregar = (tipo: TipoFotoActa, archivos: FileList | null) => {
+    if (!archivos || archivos.length === 0) return;
+    const nuevas = Array.from(archivos).filter((a) => a.type.startsWith('image/'));
+    onCambio({ fotos: { ...form.fotos, [tipo]: [...(form.fotos[tipo] ?? []), ...nuevas] } });
+  };
+
+  const quitar = (tipo: TipoFotoActa, i: number) => {
+    onCambio({ fotos: { ...form.fotos, [tipo]: (form.fotos[tipo] ?? []).filter((_, j) => j !== i) } });
+  };
+
+  return (
+    <Seccion titulo="Fotos de las actas" descripcion="Adjunta la foto o el escaneo de cada acta en papel, donde se vean los datos y las firmas. Formato JPG, PNG o WEBP, hasta 10 MB cada una.">
+      {esperadas.map((x) => {
+        const lista = form.fotos[x.tipo] ?? [];
+        return (
+          <div key={x.tipo} className="border border-border rounded-md p-[14px] mb-[12px] bg-white">
+            <div className="flex items-center justify-between gap-[10px] flex-wrap">
+              <div className="text-[13px] font-bold text-text-main">
+                {x.etiqueta}
+                {x.principal && <span className="text-text-muted font-normal"> · recomendada</span>}
+              </div>
+              <label className="inline-flex">
+                <input type="file" accept="image/*" multiple className="hidden" onChange={(e) => { agregar(x.tipo, e.target.files); e.target.value = ''; }} />
+                <span className="inline-flex items-center justify-center py-[7px] px-[14px] rounded-sm border border-border bg-white text-[13px] font-semibold text-text-main cursor-pointer hover:border-border-dark">
+                  {lista.length === 0 ? 'Adjuntar foto' : 'Agregar otra'}
+                </span>
+              </label>
+            </div>
+            {lista.length > 0 && (
+              <div className="flex gap-[8px] flex-wrap mt-[10px]">
+                {lista.map((a, i) => (
+                  <Miniatura key={`${a.name}-${i}`} archivo={a} onQuitar={() => quitar(x.tipo, i)} />
+                ))}
+              </div>
+            )}
+          </div>
+        );
+      })}
+      {esperadas.length === 0 && <Alert type="info">Primero elige el tipo de actuación.</Alert>}
+    </Seccion>
+  );
+};

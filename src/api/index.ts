@@ -83,7 +83,8 @@ export interface ExpedienteItem {
 
 export const ExpedientesApi = {
   getPendientes: () => apiClient<ExpedienteItem[]>('/expedientes/pendientes-validacion'),
-  aprobar: (id: string) => apiClient<{ ok: true }>(`/expedientes/${id}/aprobar`, { method: 'PATCH' }),
+  aprobar: (id: string, destinatarioId: string, comentario?: string) =>
+    apiClient<{ ok: true }>(`/expedientes/${id}/aprobar`, { method: 'PATCH', body: JSON.stringify({ destinatarioId, comentario: comentario?.trim() || undefined }) }),
   observar: (id: string, observaciones: string) =>
     apiClient<{ ok: true }>(`/expedientes/${id}/observar`, {
       method: 'PATCH',
@@ -267,10 +268,10 @@ export const IfiApi = {
       method: 'PATCH',
       body: JSON.stringify({ numeroInforme }),
     }),
-  notificarIfi: (expedienteId: string, fechaNotificacion: string) =>
+  notificarIfi: (expedienteId: string, fechaNotificacion: string, destinatarioId: string | undefined, comentario?: string) =>
     apiClient<{ ok: true }>(`/ifi/${expedienteId}/notificar`, {
       method: 'PATCH',
-      body: JSON.stringify({ fechaNotificacion }),
+      body: JSON.stringify({ fechaNotificacion, destinatarioId, comentario: comentario?.trim() || undefined }),
     }),
   registrarBasesLegalesAdicionales: (expedienteId: string, basesLegalesAdicionales: string) =>
     apiClient<{ ok: true }>(`/ifi/${expedienteId}/bases-legales-adicionales`, {
@@ -643,10 +644,10 @@ export const ResolucionesApi = {
       method: 'PATCH',
       body: JSON.stringify({ responsableId, confirmada }),
     }),
-  enviarAFirma: (expedienteId: string, fechaEnvio: string) =>
+  enviarAFirma: (expedienteId: string, fechaEnvio: string, confirmarPlazo = false) =>
     apiClient<{ ok: true }>(`/resoluciones/${expedienteId}/enviar-a-firma`, {
       method: 'PATCH',
-      body: JSON.stringify({ fechaEnvio }),
+      body: JSON.stringify(confirmarPlazo ? { fechaEnvio, confirmarPlazo } : { fechaEnvio }),
     }),
   retirarDeFirma: (expedienteId: string) =>
     apiClient<{ ok: true }>(`/resoluciones/${expedienteId}/retirar-de-firma`, { method: 'PATCH' }),
@@ -656,10 +657,10 @@ export const ResolucionesApi = {
       method: 'PATCH',
       body: JSON.stringify({ fechaFirma, ...(numeroResolucion ? { numeroResolucion } : {}) }),
     }),
-  notificar: (expedienteId: string, fechaNotificacion: string) =>
+  notificar: (expedienteId: string, fechaNotificacion: string, destinatarioId: string, comentario?: string) =>
     apiClient<{ ok: true }>(`/resoluciones/${expedienteId}/notificar`, {
       method: 'PATCH',
-      body: JSON.stringify({ fechaNotificacion }),
+      body: JSON.stringify({ fechaNotificacion, destinatarioId, comentario: comentario?.trim() || undefined }),
     }),
 };
 
@@ -797,6 +798,8 @@ export interface CandidatoActoFirme {
   numeroExpediente: string;
   motivo: 'VENCIMIENTO_PLAZO_RECURSOS' | 'APELACION_INFUNDADA';
   fechaVencimientoPlazo: string | null;
+  /** El plazo de recursos todavía corre: declararlo pide confirmación. */
+  plazoEnCurso?: boolean;
   tienePago: boolean;
   fechaPago: string | null;
   montoPagado: number | null;
@@ -815,25 +818,27 @@ export interface ActoFirmePendienteDerivacion {
 }
 
 export const CoactivaPagosApi = {
-  listarCandidatosActoFirme: () => apiClient<CandidatoActoFirme[]>('/actos-firmes/candidatos'),
+  listarCandidatosActoFirme: (incluirPlazoEnCurso = false) =>
+    apiClient<CandidatoActoFirme[]>(`/actos-firmes/candidatos${incluirPlazoEnCurso ? '?incluirPlazoEnCurso=true' : ''}`),
   listarPendientesDerivacion: () => apiClient<ActoFirmePendienteDerivacion[]>('/actos-firmes/pendientes-derivacion'),
   declararActoFirme: (
     expedienteId: string,
     motivo: 'VENCIMIENTO_PLAZO_RECURSOS' | 'APELACION_INFUNDADA',
     fechaFirmeza: string,
+    confirmarPlazo = false,
   ) =>
     apiClient<any>(`/actos-firmes/${expedienteId}`, {
       method: 'POST',
-      body: JSON.stringify({ motivo, fechaFirmeza }),
+      body: JSON.stringify(confirmarPlazo ? { motivo, fechaFirmeza, confirmarPlazo } : { motivo, fechaFirmeza }),
     }),
   emitirConstanciaMulta: (expedienteId: string) =>
     apiClient<{ ok: true }>(`/actos-firmes/${expedienteId}/constancia-multa`, { method: 'POST' }),
   emitirConstanciaMedida: (expedienteId: string) =>
     apiClient<{ ok: true }>(`/actos-firmes/${expedienteId}/constancia-medida-complementaria`, { method: 'POST' }),
-  registrarDerivacionCoactiva: (expedienteId: string, fechaDerivacionCoactiva: string, requiereMedidaComplementaria: boolean) =>
+  registrarDerivacionCoactiva: (expedienteId: string, fechaDerivacionCoactiva: string, requiereMedidaComplementaria: boolean, destinatarioId: string, comentario?: string) =>
     apiClient<{ ok: true }>(`/actos-firmes/${expedienteId}/derivacion-coactiva`, {
       method: 'PATCH',
-      body: JSON.stringify({ fechaDerivacionCoactiva, requiereMedidaComplementaria }),
+      body: JSON.stringify({ fechaDerivacionCoactiva, requiereMedidaComplementaria, destinatarioId, comentario: comentario?.trim() || undefined }),
     }),
 };
 
