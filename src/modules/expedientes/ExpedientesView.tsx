@@ -2,22 +2,19 @@ import React, { useEffect, useState } from 'react';
 import {
   ExpedientesApi,
   ExpedienteItem,
-  IntervencionesApi,
-  ActasApi,
 } from '../../api';
 import { ExpedientesObservadosApi, ExpedienteObservadoItem } from '../../api/expedientesObservados';
-import { Button, Modal, Input, Textarea, Alert } from '../../components/common/Common';
+import { Button, Modal, Textarea, Alert } from '../../components/common/Common';
 import { Buscador, PageHeader, SegmentedTabs } from '../../components/common/PageKit';
 import { TodoAlDia } from '../../components/common/TodoAlDia';
 import { EsqueletoTarjetas } from '../../components/common/EsqueletoTarjetas';
-import { hoyLocal } from '../../lib/fechas';
 import { useConfirm } from '../../context/ConfirmContext';
 import { ChecklistValidacionApi } from '../../api';
-import { generarUuid } from '../../lib/uuid';
 import { RefreshCwIcon, PlusIcon } from '../../components/icons/Icons';
 import { ExpedienteDetallePanel } from './ExpedienteDetallePanel';
 import { socket } from '../../lib/socket';
 import { TarjetaObservada, TarjetaPorValidar } from './TarjetasBandeja';
+import { NuevaActaWizard } from '../nueva-acta/NuevaActaWizard';
 
 type Pestana = 'validar' | 'observadas' | 'digitalizar';
 
@@ -49,22 +46,6 @@ export const ExpedientesView: React.FC = () => {
     numero: '',
   });
   const [observacionesTexto, setObservacionesTexto] = useState('');
-
-  // Formulario de Digitalización Manual (POST /intervenciones)
-  const [digitalizarForm, setDigitalizarForm] = useState({
-    numeroActaFiscalizacion: '',
-    numeroNotificacionCargo: '',
-    tipoActuacion: 'INICIA_PAS',
-    direccionAproximada: '',
-    nombresRazonSocial: '',
-    tipoDocumento: 'DNI',
-    numeroDocumento: '',
-    giroUso: '',
-    cuisCodigo: '',
-    hechosVerificados: '',
-    montoPasibleMulta: '',
-  });
-  const [correlativoStatus, setCorrelativoStatus] = useState<string | null>(null);
 
   const cargar = async () => {
     setLoading(true);
@@ -176,70 +157,6 @@ export const ExpedientesView: React.FC = () => {
     }
   };
 
-  const handleValidarCorrelativo = async (tipo: string, numero: string) => {
-    if (!numero.trim()) return;
-    try {
-      const res = await ActasApi.verificarCorrelativo(tipo, numero.trim());
-      if (res.disponible) {
-        setCorrelativoStatus(`Correlativo ${numero} disponible en registro.`);
-      } else {
-        setCorrelativoStatus(`Alerta: El correlativo ${numero} ya existe o está duplicado.`);
-      }
-    } catch {
-      setCorrelativoStatus('Error al validar correlativo.');
-    }
-  };
-
-  const handleCrearIntervencionManual = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!digitalizarForm.numeroNotificacionCargo || !digitalizarForm.hechosVerificados) {
-      setMessage({ type: 'error', text: 'Complete los campos obligatorios del acta preimpresa.' });
-      return;
-    }
-    setActionLoading(true);
-    try {
-      const uuid = generarUuid();
-      await IntervencionesApi.crear({
-        id: uuid,
-        fechaHoraInicio: new Date().toISOString(),
-        origenUbicacion: 'DIRECCION_MANUAL',
-        direccionAproximada: digitalizarForm.direccionAproximada,
-        origen: 'DOC_EXTERNO',
-        tipoActuacion: 'INICIA_PAS',
-        versionLocal: 1,
-        administrado: {
-          identificado: true,
-          tipoDocumento: digitalizarForm.tipoDocumento,
-          numeroDocumento: digitalizarForm.numeroDocumento,
-          nombresRazonSocial: digitalizarForm.nombresRazonSocial,
-          giroUso: digitalizarForm.giroUso,
-        },
-        cuis: [],
-        actaFiscalizacion: {
-          numeroCorrelativo: digitalizarForm.numeroActaFiscalizacion || `AF-${Date.now().toString().slice(-4)}`,
-          hechosVerificados: digitalizarForm.hechosVerificados,
-        },
-        notificacionCargo: {
-          numeroCorrelativo: digitalizarForm.numeroNotificacionCargo,
-          baseCalculo: 'UIT_FIJO',
-          montoPasibleMulta: Number(digitalizarForm.montoPasibleMulta) || undefined,
-          fechaDeteccion: hoyLocal(),
-        },
-        testigos: [],
-        actasMedidaProvisional: [],
-        actasValorizacionObra: [],
-        actasAdicionales: [],
-      });
-      setMessage({ type: 'success', text: `Acta física preimpresa digitalizada e ingresada al PAS correctamente.` });
-      setActiveTab('validar');
-      cargar();
-    } catch (err: any) {
-      setMessage({ type: 'error', text: err.message || 'Error al digitalizar acta física.' });
-    } finally {
-      setActionLoading(false);
-    }
-  };
-
   const filteredExpedientes = expedientes.filter(
     (e) =>
       e.numeroExpediente?.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -261,7 +178,7 @@ export const ExpedientesView: React.FC = () => {
             </Button>
             {!digitalizando && (
               <Button variant="primary" icon={<PlusIcon size={15} />} onClick={() => setActiveTab('digitalizar')}>
-                Digitalizar acta física
+                Nueva acta
               </Button>
             )}
           </>
@@ -271,126 +188,14 @@ export const ExpedientesView: React.FC = () => {
       {message && <Alert type={message.type}>{message.text}</Alert>}
 
       {digitalizando ? (
-        <div className="bg-bg-card rounded-lg border border-border shadow-xs py-[32px] px-[36px] max-w-[920px] animate-aparecer">
-          <button
-            type="button"
-            onClick={() => setActiveTab('validar')}
-            className="group inline-flex items-center gap-[6px] bg-transparent border-0 p-0 mb-[20px] text-[13px] font-bold text-blue-800 cursor-pointer"
-          >
-            <span className="[transition:transform_200ms] group-hover:-translate-x-[3px]">←</span> Volver a la bandeja
-          </button>
-          <h3 className="text-[20px] font-bold text-text-main m-0">Digitalizar acta física</h3>
-          <p className="text-[13px] text-text-muted mt-[6px] mb-[28px]">
-            Para actas levantadas en papel con formato preimpreso. El sistema verifica que la serie no esté repetida.
-          </p>
-
-          <form onSubmit={handleCrearIntervencionManual} className="flex flex-col gap-[32px]">
-            <section>
-              <h4 className="text-[13px] font-bold uppercase tracking-[0.5px] text-text-muted mb-[14px]">Series preimpresas</h4>
-              <div className="grid grid-cols-3 gap-[20px] max-md:grid-cols-1">
-                <div>
-                  <Input
-                    label="N° Notificación de Cargo *"
-                    placeholder="Ej. NC-004521"
-                    value={digitalizarForm.numeroNotificacionCargo}
-                    onChange={(e) => setDigitalizarForm({ ...digitalizarForm, numeroNotificacionCargo: e.target.value })}
-                    required
-                  />
-                  <button
-                    type="button"
-                    onClick={() => handleValidarCorrelativo('NOTIFICACION_CARGO', digitalizarForm.numeroNotificacionCargo)}
-                    className="text-[12px] font-semibold text-blue-800 bg-transparent border-0 p-0 cursor-pointer hover:underline"
-                  >
-                    Verificar serie en el sistema
-                  </button>
-                </div>
-                <div>
-                  <Input
-                    label="N° Acta de Fiscalización"
-                    placeholder="Ej. AF-009823"
-                    value={digitalizarForm.numeroActaFiscalizacion}
-                    onChange={(e) => setDigitalizarForm({ ...digitalizarForm, numeroActaFiscalizacion: e.target.value })}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => handleValidarCorrelativo('ACTA_FISCALIZACION', digitalizarForm.numeroActaFiscalizacion)}
-                    className="text-[12px] font-semibold text-blue-800 bg-transparent border-0 p-0 cursor-pointer hover:underline"
-                  >
-                    Verificar serie en el sistema
-                  </button>
-                </div>
-                <Input
-                  label="Monto pasible de multa (S/)"
-                  type="number"
-                  placeholder="Ej. 2675.00"
-                  value={digitalizarForm.montoPasibleMulta}
-                  onChange={(e) => setDigitalizarForm({ ...digitalizarForm, montoPasibleMulta: e.target.value })}
-                />
-              </div>
-              {correlativoStatus && <div className="mt-[4px] py-[10px] px-[14px] bg-bg-subtle rounded-sm text-[12.5px] text-text-secondary">{correlativoStatus}</div>}
-            </section>
-
-            <section>
-              <h4 className="text-[13px] font-bold uppercase tracking-[0.5px] text-text-muted mb-[14px]">Predio y administrado</h4>
-              <div className="grid grid-cols-[2fr_1fr] gap-[20px] max-md:grid-cols-1">
-                <Input
-                  label="Dirección del predio o intervención *"
-                  placeholder="Ej. Av. Próceres de la Independencia 1420"
-                  value={digitalizarForm.direccionAproximada}
-                  onChange={(e) => setDigitalizarForm({ ...digitalizarForm, direccionAproximada: e.target.value })}
-                  required
-                />
-                <Input
-                  label="DNI o RUC"
-                  placeholder="Ej. 10452367891"
-                  value={digitalizarForm.numeroDocumento}
-                  onChange={(e) => setDigitalizarForm({ ...digitalizarForm, numeroDocumento: e.target.value })}
-                />
-              </div>
-              <Input
-                label="Razón social o nombre del administrado"
-                placeholder="Ej. Inversiones San Juan S.A.C."
-                value={digitalizarForm.nombresRazonSocial}
-                onChange={(e) => setDigitalizarForm({ ...digitalizarForm, nombresRazonSocial: e.target.value })}
-              />
-            </section>
-
-            <section>
-              <h4 className="text-[13px] font-bold uppercase tracking-[0.5px] text-text-muted mb-[14px]">Infracción</h4>
-              <div className="grid grid-cols-2 gap-[20px] max-md:grid-cols-1">
-                <Input
-                  label="Código de infracción (CUIS)"
-                  placeholder="Ej. G-010"
-                  value={digitalizarForm.cuisCodigo}
-                  onChange={(e) => setDigitalizarForm({ ...digitalizarForm, cuisCodigo: e.target.value })}
-                />
-                <Input
-                  label="Giro o actividad comercial"
-                  placeholder="Ej. Taller mecánico, Botica"
-                  value={digitalizarForm.giroUso}
-                  onChange={(e) => setDigitalizarForm({ ...digitalizarForm, giroUso: e.target.value })}
-                />
-              </div>
-              <Textarea
-                label="Hechos constatados en el acta de fiscalización *"
-                placeholder="Describe las circunstancias de modo, tiempo y lugar constatadas..."
-                value={digitalizarForm.hechosVerificados}
-                onChange={(e) => setDigitalizarForm({ ...digitalizarForm, hechosVerificados: e.target.value })}
-                rows={5}
-                required
-              />
-            </section>
-
-            <div className="flex justify-end gap-[10px] pt-[20px] border-t border-border">
-              <Button variant="secondary" type="button" onClick={() => setActiveTab('validar')}>
-                Cancelar
-              </Button>
-              <Button variant="primary" type="submit" loading={actionLoading}>
-                Registrar acta y crear expediente
-              </Button>
-            </div>
-          </form>
-        </div>
+        <NuevaActaWizard
+          onCancelar={() => setActiveTab('validar')}
+          onRegistrado={(texto) => {
+            setMessage({ type: 'success', text: texto });
+            setActiveTab('validar');
+            cargar();
+          }}
+        />
       ) : (
         <div className="flex flex-col gap-[16px]">
           {/* Pestañas de la bandeja, con su contador */}
