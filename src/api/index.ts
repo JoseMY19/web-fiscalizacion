@@ -83,7 +83,8 @@ export interface ExpedienteItem {
 
 export const ExpedientesApi = {
   getPendientes: () => apiClient<ExpedienteItem[]>('/expedientes/pendientes-validacion'),
-  aprobar: (id: string) => apiClient<{ ok: true }>(`/expedientes/${id}/aprobar`, { method: 'PATCH' }),
+  aprobar: (id: string, destinatarioId: string, comentario?: string) =>
+    apiClient<{ ok: true }>(`/expedientes/${id}/aprobar`, { method: 'PATCH', body: JSON.stringify({ destinatarioId, comentario: comentario?.trim() || undefined }) }),
   observar: (id: string, observaciones: string) =>
     apiClient<{ ok: true }>(`/expedientes/${id}/observar`, {
       method: 'PATCH',
@@ -267,10 +268,10 @@ export const IfiApi = {
       method: 'PATCH',
       body: JSON.stringify({ numeroInforme }),
     }),
-  notificarIfi: (expedienteId: string, fechaNotificacion: string) =>
+  notificarIfi: (expedienteId: string, fechaNotificacion: string, destinatarioId: string, comentario?: string) =>
     apiClient<{ ok: true }>(`/ifi/${expedienteId}/notificar`, {
       method: 'PATCH',
-      body: JSON.stringify({ fechaNotificacion }),
+      body: JSON.stringify({ fechaNotificacion, destinatarioId, comentario: comentario?.trim() || undefined }),
     }),
   registrarBasesLegalesAdicionales: (expedienteId: string, basesLegalesAdicionales: string) =>
     apiClient<{ ok: true }>(`/ifi/${expedienteId}/bases-legales-adicionales`, {

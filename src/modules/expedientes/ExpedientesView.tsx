@@ -17,6 +17,7 @@ import { TarjetaObservada, TarjetaPorValidar } from './TarjetasBandeja';
 import { NuevaActaWizard } from '../nueva-acta/NuevaActaWizard';
 
 import { Paginado } from '../../components/common/Paginacion';
+import { EntregarA } from '../../components/common/EntregarA';
 type Pestana = 'validar' | 'observadas' | 'digitalizar';
 
 /** Expediente abierto en el panel de detalle; `decidir` = viene de la bandeja y se puede aprobar u observar desde ahí. */
@@ -47,6 +48,23 @@ export const ExpedientesView: React.FC = () => {
     numero: '',
   });
   const [observacionesTexto, setObservacionesTexto] = useState('');
+
+  // Al aprobar hay que decir a quién pasa el expediente (Instrucción). Se pide en un diálogo y se espera su respuesta.
+  const [entrega, setEntrega] = useState<{ numero: string; resolver: (v: { destinatarioId: string; comentario: string } | null) => void } | null>(null);
+  const [entregaDestinatario, setEntregaDestinatario] = useState('');
+  const [entregaComentario, setEntregaComentario] = useState('');
+  const [entregaError, setEntregaError] = useState<string | undefined>(undefined);
+  const pedirEntrega = (numero: string) =>
+    new Promise<{ destinatarioId: string; comentario: string } | null>((resolver) => {
+      setEntregaDestinatario('');
+      setEntregaComentario('');
+      setEntregaError(undefined);
+      setEntrega({ numero, resolver });
+    });
+  const cerrarEntrega = (valor: { destinatarioId: string; comentario: string } | null) => {
+    entrega?.resolver(valor);
+    setEntrega(null);
+  };
 
   const cargar = async () => {
     setLoading(true);
@@ -94,9 +112,11 @@ export const ExpedientesView: React.FC = () => {
         : { message: `¿Confirmas la aprobación del expediente ${numero}? Pasará a la fase de Instrucción (SP4).` },
     );
     if (!ok) return false;
+    const destino = await pedirEntrega(numero);
+    if (!destino) return false;
     setActionLoading(true);
     try {
-      await ExpedientesApi.aprobar(id);
+      await ExpedientesApi.aprobar(id, destino.destinatarioId, destino.comentario);
       setMessage({ type: 'success', text: `Expediente ${numero} aprobado exitosamente.` });
       cargar();
       return true;
@@ -291,6 +311,46 @@ export const ExpedientesView: React.FC = () => {
             ))}
         </div>
       )}
+
+      {/* Al aprobar: a quién pasa el expediente (Instrucción) */}
+      <Modal
+        isOpen={!!entrega}
+        onClose={() => cerrarEntrega(null)}
+        title={`Aprobar ${entrega?.numero ?? ''} y pasarlo a Instrucción`}
+        maxWidth="520px"
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => cerrarEntrega(null)}>
+              Cancelar
+            </Button>
+            <Button
+              variant="primary"
+              onClick={() => {
+                if (!entregaDestinatario) return setEntregaError('Elige a quién se entrega el expediente.');
+                cerrarEntrega({ destinatarioId: entregaDestinatario, comentario: entregaComentario });
+              }}
+            >
+              Aprobar y entregar
+            </Button>
+          </>
+        }
+      >
+        <p className="text-[13px] text-text-secondary mt-0 mb-0">Al aprobar, el expediente pasa a la elaboración del IFI. Dile a quién se lo entregas.</p>
+        {entrega && (
+          <EntregarA
+            modulo="ifi"
+            etapa="Instrucción (IFI)"
+            destinatarioId={entregaDestinatario}
+            comentario={entregaComentario}
+            onDestinatario={(v) => {
+              setEntregaDestinatario(v);
+              setEntregaError(undefined);
+            }}
+            onComentario={setEntregaComentario}
+            error={entregaError}
+          />
+        )}
+      </Modal>
 
       {/* Modal para Observar (SP2) */}
       <Modal
