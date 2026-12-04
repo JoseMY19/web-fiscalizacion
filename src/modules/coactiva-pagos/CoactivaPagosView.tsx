@@ -12,6 +12,7 @@ import { formatearFecha, hoyLocal } from '../../lib/fechas';
 import { CheckCircleIcon, FileTextIcon, RefreshCwIcon } from '../../components/icons/Icons';
 
 import { Paginado } from '../../components/common/Paginacion';
+import { EntregarA } from '../../components/common/EntregarA';
 type MotivoFirmeza = CandidatoActoFirme['motivo'];
 type Pestana = 'declarar' | 'derivar';
 
@@ -68,6 +69,9 @@ export const CoactivaPagosView: React.FC = () => {
   // Constancias y derivación (panel lateral)
   const [actoFirme, setActoFirme] = useState<ActoFirmePendienteDerivacion | null>(null);
   const [fechaDerivacion, setFechaDerivacion] = useState(hoyLocal());
+  // A quién se entrega el expediente en Ejecución coactiva.
+  const [destinatarioCoactiva, setDestinatarioCoactiva] = useState('');
+  const [comentarioCoactiva, setComentarioCoactiva] = useState('');
   const [requiereMedida, setRequiereMedida] = useState(false);
   const [mensajePanel, setMensajePanel] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
@@ -134,9 +138,15 @@ export const CoactivaPagosView: React.FC = () => {
 
   const handleDerivacion = async () => {
     if (!actoFirme) return;
+    if (!destinatarioCoactiva) {
+      setMensajePanel({ type: 'error', text: 'Elige a quién se entrega el expediente en Ejecución coactiva.' });
+      return;
+    }
     setActionLoading(true);
     try {
-      await CoactivaPagosApi.registrarDerivacionCoactiva(actoFirme.expedienteId, fechaDerivacion, requiereMedida);
+      await CoactivaPagosApi.registrarDerivacionCoactiva(actoFirme.expedienteId, fechaDerivacion, requiereMedida, destinatarioCoactiva, comentarioCoactiva);
+      setDestinatarioCoactiva('');
+      setComentarioCoactiva('');
       setMessage({ type: 'success', text: `Derivación del expediente ${actoFirme.numeroExpediente} a la Oficina de Ejecución Coactiva registrada.` });
       setActoFirme(null);
       pendientesDerivacion.recargar();
@@ -432,7 +442,8 @@ export const CoactivaPagosView: React.FC = () => {
           <input type="checkbox" className="mt-[3px]" checked={requiereMedida} onChange={(e) => setRequiereMedida(e.target.checked)} />
           Requiere apoyo de fuerza pública / ejecución coactiva de medida complementaria (clausura / descerraje)
         </label>
-        <p className="m-0 text-[13px] font-semibold text-primary-700">{pasoSiguiente}</p>
+        <EntregarA modulo="coactiva" etapa="Ejecución coactiva" destinatarioId={destinatarioCoactiva} comentario={comentarioCoactiva} onDestinatario={setDestinatarioCoactiva} onComentario={setComentarioCoactiva} />
+        <p className="mt-[14px] mb-0 text-[13px] font-semibold text-primary-700">{pasoSiguiente}</p>
       </PanelDetalle>
     </div>
   );
