@@ -11,9 +11,10 @@ import { PasoInfraccion } from './PasoInfraccion';
 import { PasoActas } from './PasoActas';
 import { PasoFotos } from './PasoFotos';
 import { PasoResumen } from './PasoResumen';
+import { VistaPrevia } from './VistaPrevia';
 import { armarPayload, erroresActas, erroresAdministrado, erroresDatos, erroresInfraccion, fotosEsperadas, fotosFaltantes, formInicial, FormNuevaActa } from './tipos';
 
-const PASOS = ['Datos', 'Administrado', 'Infracción', 'Actas', 'Fotos', 'Revisión'] as const;
+const PASOS = ['Datos del acta', 'Administrado', 'Infracción', 'Actas', 'Fotos', 'Revisión'] as const;
 
 interface Props {
   onCancelar: () => void;
@@ -128,7 +129,8 @@ export const NuevaActaWizard: React.FC<Props> = ({ onCancelar, onRegistrado }) =
   const ultimo = paso === PASOS.length - 1;
 
   return (
-    <div className="bg-bg-card rounded-lg border border-border shadow-xs py-[28px] px-[32px] max-w-[1080px] animate-aparecer max-sm:px-[16px]">
+    <div className="grid grid-cols-[minmax(0,1fr)_320px] gap-[20px] items-start max-xl:grid-cols-1">
+    <div className="bg-bg-card rounded-lg border border-border shadow-xs py-[28px] px-[32px] animate-aparecer max-sm:px-[16px] min-w-0">
       <button
         type="button"
         onClick={onCancelar}
@@ -140,22 +142,28 @@ export const NuevaActaWizard: React.FC<Props> = ({ onCancelar, onRegistrado }) =
       <h3 className="text-[20px] font-bold text-text-main m-0">Nueva acta</h3>
       <p className="text-[13px] text-text-muted mt-[6px] mb-[20px]">Digitaliza un acta que ya se levantó en papel: copia sus datos y adjunta las fotos.</p>
 
-      {/* Pasos */}
-      <ol className="list-none p-0 m-0 mb-[26px] flex gap-[6px] flex-wrap">
+      {/* Pasos: círculos numerados unidos por una línea */}
+      <ol className="list-none p-0 m-0 mb-[28px] flex items-start">
         {PASOS.map((nombre, i) => (
-          <li key={nombre}>
+          <li key={nombre} className={cn('flex items-center', i < PASOS.length - 1 && 'flex-1')}>
             <button
               type="button"
               onClick={() => irA(i)}
               disabled={guardando}
-              className={cn(
-                'flex items-center gap-[8px] py-[6px] px-[12px] rounded-pill border text-[12.5px] font-semibold cursor-pointer [transition:all_150ms]',
-                i === paso ? 'bg-primary-600 text-white border-primary-600' : i < paso ? 'bg-primary-50 text-primary-700 border-primary-200' : 'bg-white text-text-muted border-border',
-              )}
+              aria-current={i === paso ? 'step' : undefined}
+              className="flex flex-col items-center gap-[6px] bg-transparent border-0 p-0 cursor-pointer"
             >
-              <span className="font-bold">{i + 1}</span>
-              {nombre}
+              <span
+                className={cn(
+                  'w-[30px] h-[30px] rounded-full flex items-center justify-center text-[13px] font-bold border-2 [transition:all_150ms]',
+                  i === paso ? 'bg-primary-600 border-primary-600 text-white shadow-[0_0_0_4px_var(--color-primary-100)]' : i < paso ? 'bg-primary-600 border-primary-600 text-white' : 'bg-white border-border-dark text-text-muted',
+                )}
+              >
+                {i < paso ? '✓' : i + 1}
+              </span>
+              <span className={cn('text-[12px] font-semibold whitespace-nowrap max-md:hidden', i === paso ? 'text-text-main' : 'text-text-muted')}>{nombre}</span>
             </button>
+            {i < PASOS.length - 1 && <span aria-hidden className={cn('flex-1 h-[2px] mx-[8px] mb-[22px] max-md:mb-0', i < paso ? 'bg-primary-600' : 'bg-border')} />}
           </li>
         ))}
       </ol>
@@ -195,6 +203,8 @@ export const NuevaActaWizard: React.FC<Props> = ({ onCancelar, onRegistrado }) =
           )}
         </div>
       </div>
+    </div>
+    <VistaPrevia form={form} paso={paso} total={PASOS.length} />
     </div>
   );
 };

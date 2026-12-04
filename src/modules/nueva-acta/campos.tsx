@@ -11,9 +11,8 @@ export const Seccion: React.FC<{ titulo: string; descripcion?: string; children:
   className,
 }) => (
   <section className={cn('mb-[28px] last:mb-0', className)}>
-    <h4 className="text-[13px] font-bold uppercase tracking-[0.5px] text-text-muted mb-[4px]">{titulo}</h4>
-    {descripcion && <p className="text-[12.5px] text-text-muted mt-0 mb-[12px]">{descripcion}</p>}
-    {!descripcion && <div className="mb-[10px]" />}
+    <h4 className="text-[11px] font-bold uppercase tracking-[0.6px] text-text-muted mb-[10px] pb-[6px] border-b border-border-subtle">{titulo}</h4>
+    {descripcion && <p className="text-[12.5px] text-text-muted mt-0 mb-[14px]">{descripcion}</p>}
     {children}
   </section>
 );
