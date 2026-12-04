@@ -29,6 +29,7 @@ import { ConfiguracionView } from './modules/configuracion/ConfiguracionView';
 import { MapaIntervencionesView } from './modules/mapa/MapaIntervencionesView';
 import { UsuariosRolesView } from './modules/usuarios/UsuariosRolesView';
 import { PerfilView } from './modules/perfil/PerfilView';
+import { SeguimientoView } from './modules/seguimiento/SeguimientoView';
 import { CambiarContrasenaModal } from './modules/auth/CambiarContrasenaModal';
 import { ExpedientesApi, IfiApi, ResolucionesApi } from './api';
 import { Spinner } from './components/common/Common';
@@ -175,6 +176,7 @@ function MainApp() {
           <Route path="/configuracion" element={<ConfiguracionView />} />
           <Route path="/usuarios" element={<UsuariosRolesView />} />
           <Route path="/perfil" element={<PerfilView />} />
+          <Route path="/seguimiento" element={<SeguimientoView />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </AppLayout>
