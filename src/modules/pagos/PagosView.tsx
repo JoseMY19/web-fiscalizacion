@@ -7,6 +7,7 @@ import { formatearFecha, formatearFechaHora } from '../../lib/fechas';
 import { CreditCardIcon, RefreshCwIcon } from '../../components/icons/Icons';
 import { RegistroPagoCard } from './RegistroPagoCard';
 
+import { Paginado } from '../../components/common/Paginacion';
 /**
  * F5 — "Registro de Pagos" (usuario Caja/plataforma). Hoy los pagos se
  * registran en SIFAT o el sistema de internet (ambos alimentan al SATRIM);
@@ -71,7 +72,9 @@ export const PagosView: React.FC = () => {
             <EmptyState llenarPantalla icon={<CreditCardIcon size={32} />} title={busqueda.trim() ? 'Sin resultados' : 'Todavía no hay pagos registrados'} />
           ) : (
             <div className="overflow-x-auto">
-              <table className={TABLA.tabla}>
+              <Paginado items={pagos}>
+                {(enPagina) => (
+                  <table className={TABLA.tabla}>
                 <thead>
                   <tr className={TABLA.encabezado}>
                     <th className={TABLA.th}>NC / Expediente</th>
@@ -81,7 +84,7 @@ export const PagosView: React.FC = () => {
                   </tr>
                 </thead>
                 <tbody>
-                  {pagos.map((p) => (
+                  {enPagina.map((p) => (
                     <tr key={p.id} className={TABLA.fila}>
                       <td className={TABLA.td}>
                         <div className="text-[14px] font-bold text-midnight-900">NC N° {p.notificacion.numeroNc}</div>
@@ -106,6 +109,8 @@ export const PagosView: React.FC = () => {
                   ))}
                 </tbody>
               </table>
+                )}
+              </Paginado>
             </div>
           )}
         </PanelTabla>

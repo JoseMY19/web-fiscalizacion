@@ -14,6 +14,7 @@ import { CHIP_TIPO, labelEtapa, varianteDiasEnFirma, varianteEtapa } from './res
 import { TarjetaResolucion } from './TarjetaResolucion';
 import { PagadoBadge } from '../../components/common/PagadoBadge';
 
+import { Paginado } from '../../components/common/Paginacion';
 type Pestana = 'enRedaccion' | 'porFirmar' | 'firmadas';
 
 const PESTANAS: { clave: Pestana; titulo: string; ayuda: string }[] = [
@@ -194,14 +195,14 @@ export const ResolucionesView: React.FC = () => {
           </div>
         ) : (
           <div className="flex flex-col gap-[12px]">
-            {filas.map((f, i) => (
+            <Paginado items={filas}>{(enPagina) => <>{enPagina.map((f, i) => (
               <TarjetaResolucion
                 key={f.expedienteId}
                 resolucion={f}
                 indice={i}
                 onVer={() => setAbierto({ expedienteId: f.expedienteId, numeroExpediente: f.numeroExpediente })}
               />
-            ))}
+            ))}</>}</Paginado>
           </div>
         )}
       </div>
