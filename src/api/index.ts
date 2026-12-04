@@ -643,10 +643,10 @@ export const ResolucionesApi = {
       method: 'PATCH',
       body: JSON.stringify({ responsableId, confirmada }),
     }),
-  enviarAFirma: (expedienteId: string, fechaEnvio: string) =>
+  enviarAFirma: (expedienteId: string, fechaEnvio: string, confirmarPlazo = false) =>
     apiClient<{ ok: true }>(`/resoluciones/${expedienteId}/enviar-a-firma`, {
       method: 'PATCH',
-      body: JSON.stringify({ fechaEnvio }),
+      body: JSON.stringify(confirmarPlazo ? { fechaEnvio, confirmarPlazo } : { fechaEnvio }),
     }),
   retirarDeFirma: (expedienteId: string) =>
     apiClient<{ ok: true }>(`/resoluciones/${expedienteId}/retirar-de-firma`, { method: 'PATCH' }),
@@ -797,6 +797,8 @@ export interface CandidatoActoFirme {
   numeroExpediente: string;
   motivo: 'VENCIMIENTO_PLAZO_RECURSOS' | 'APELACION_INFUNDADA';
   fechaVencimientoPlazo: string | null;
+  /** El plazo de recursos todavía corre: declararlo pide confirmación. */
+  plazoEnCurso?: boolean;
   tienePago: boolean;
   fechaPago: string | null;
   montoPagado: number | null;
@@ -815,16 +817,18 @@ export interface ActoFirmePendienteDerivacion {
 }
 
 export const CoactivaPagosApi = {
-  listarCandidatosActoFirme: () => apiClient<CandidatoActoFirme[]>('/actos-firmes/candidatos'),
+  listarCandidatosActoFirme: (incluirPlazoEnCurso = false) =>
+    apiClient<CandidatoActoFirme[]>(`/actos-firmes/candidatos${incluirPlazoEnCurso ? '?incluirPlazoEnCurso=true' : ''}`),
   listarPendientesDerivacion: () => apiClient<ActoFirmePendienteDerivacion[]>('/actos-firmes/pendientes-derivacion'),
   declararActoFirme: (
     expedienteId: string,
     motivo: 'VENCIMIENTO_PLAZO_RECURSOS' | 'APELACION_INFUNDADA',
     fechaFirmeza: string,
+    confirmarPlazo = false,
   ) =>
     apiClient<any>(`/actos-firmes/${expedienteId}`, {
       method: 'POST',
-      body: JSON.stringify({ motivo, fechaFirmeza }),
+      body: JSON.stringify(confirmarPlazo ? { motivo, fechaFirmeza, confirmarPlazo } : { motivo, fechaFirmeza }),
     }),
   emitirConstanciaMulta: (expedienteId: string) =>
     apiClient<{ ok: true }>(`/actos-firmes/${expedienteId}/constancia-multa`, { method: 'POST' }),

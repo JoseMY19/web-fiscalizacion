@@ -124,7 +124,7 @@ export const CoactivaApi = {
   getBandeja: () => apiClient<BandejaCoactiva>('/coactiva/bandeja'),
   getPorActoFirme: (actoFirmeId: string) => apiClient<CasoCoactivoItem>(`/coactiva/acto-firme/${actoFirmeId}`),
   getPorExpedientePas: (expedienteId: string) => apiClient<CasoCoactivoItem | null>(`/coactiva/expediente-pas/${expedienteId}`),
-  iniciar: (actoFirmeId: string, p: { numeroExpedienteCoactivo: string; fechaInicio: string; ejecutorNombre?: string }) =>
+  iniciar: (actoFirmeId: string, p: { numeroExpedienteCoactivo: string; fechaInicio: string; ejecutorNombre?: string; confirmarPlazo?: boolean }) =>
     apiClient<{ id: string }>(`/coactiva/acto-firme/${actoFirmeId}/iniciar`, { method: 'POST', body: JSON.stringify(p) }),
   registrarResolucion: (
     id: string,
@@ -137,6 +137,7 @@ export const CoactivaApi = {
       otraCausal?: boolean;
       fechaEmision: string;
       archivos: File[];
+      confirmarPlazo?: boolean;
     },
   ) => {
     const fd = new FormData();
@@ -147,6 +148,7 @@ export const CoactivaApi = {
     if (p.descripcion) fd.append('descripcion', p.descripcion);
     if (p.otraCausal) fd.append('otraCausal', 'true');
     fd.append('fechaEmision', p.fechaEmision);
+    if (p.confirmarPlazo) fd.append('confirmarPlazo', 'true');
     p.archivos.forEach((a) => fd.append('archivos', a));
     return apiClient<{ id: string }>(`${exp(id)}/resoluciones`, { method: 'POST', body: fd });
   },
