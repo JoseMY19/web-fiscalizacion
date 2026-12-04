@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { Alert, Button, Input, Modal, Select } from '../../components/common/Common';
 import { cn } from '../../lib/cn';
-import { Usuario, UsuariosApi } from '../../api/usuarios';
+import { ConfigAltaUsuario, PersonaGestionate, Usuario, UsuariosApi } from '../../api/usuarios';
+import { Avatar } from '../../components/common/Avatar';
 import { RolResumen } from '../../api/roles';
 import { CORREO_VALIDO, DNI_VALIDO, motivoContrasenaInvalida } from './usuariosUi';
 import { useConfirm } from '../../context/ConfirmContext';
@@ -14,7 +15,14 @@ interface Props {
   onGuardado: (r: { creado: boolean; nombres: string; contrasenaTemporal: string | null }) => void;
 }
 
-type ModoContrasena = 'temporal' | 'definir';
+type ModoContrasena = 'comun' | 'temporal' | 'definir';
+
+type Busqueda =
+  | { estado: 'inactiva' }
+  | { estado: 'buscando' }
+  | { estado: 'encontrado'; persona: PersonaGestionate }
+  | { estado: 'no-encontrado' }
+  | { estado: 'no-disponible'; mensaje: string };
 
 const Seccion: React.FC<{ titulo: string; children: React.ReactNode }> = ({ titulo, children }) => (
   <section className="mb-[18px] last:mb-0">
@@ -37,6 +45,46 @@ export const UsuarioFormModal: React.FC<Props> = ({ abierto, usuario, roles, onC
   const [errorGeneral, setErrorGeneral] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
   const [firmaUrl, setFirmaUrl] = useState<string | null>(null);
+  const [config, setConfig] = useState<ConfigAltaUsuario | null>(null);
+  const [busqueda, setBusqueda] = useState<Busqueda>({ estado: 'inactiva' });
+
+  // Qué ofrece el servidor: contraseña inicial común y conexión con Gestionate.
+  useEffect(() => {
+    if (!abierto || esEdicion) return;
+    let vigente = true;
+    UsuariosApi.configAlta()
+      .then((c) => {
+        if (!vigente) return;
+        setConfig(c);
+        if (c.contrasenaInicialComun) setModo('comun');
+      })
+      .catch(() => vigente && setConfig({ contrasenaInicialComun: false, gestionateConfigurado: false }));
+    return () => {
+      vigente = false;
+    };
+  }, [abierto, esEdicion]);
+
+  // Al escribir un DNI completo, se busca a la persona en Gestionate para traer su nombre y su foto.
+  useEffect(() => {
+    if (!abierto || esEdicion || !config?.gestionateConfigurado) return;
+    const d = dni.trim();
+    if (!/^\d{8}$/.test(d)) {
+      setBusqueda({ estado: 'inactiva' });
+      return;
+    }
+    let vigente = true;
+    setBusqueda({ estado: 'buscando' });
+    const espera = setTimeout(async () => {
+      const r = await UsuariosApi.consultarGestionate(d);
+      if (!vigente) return;
+      setBusqueda(r);
+      if (r.estado === 'encontrado') setNombres(r.persona.nombreCompleto);
+    }, 350);
+    return () => {
+      vigente = false;
+      clearTimeout(espera);
+    };
+  }, [dni, abierto, esEdicion, config?.gestionateConfigurado]);
 
   useEffect(() => {
     if (!abierto) return;
@@ -47,6 +95,7 @@ export const UsuarioFormModal: React.FC<Props> = ({ abierto, usuario, roles, onC
     setRolId(usuario?.rolId ?? '');
     setModo('temporal');
     setContrasena('');
+    setBusqueda({ estado: 'inactiva' });
     setErrores({});
     setErrorGeneral(null);
   }, [abierto, usuario]);
@@ -111,6 +160,8 @@ export const UsuarioFormModal: React.FC<Props> = ({ abierto, usuario, roles, onC
           cargo: cargo.trim() || undefined,
           correo: correo.trim() || undefined,
           contrasena: modo === 'definir' ? contrasena : undefined,
+          usarContrasenaInicial: modo === 'comun' ? true : undefined,
+          traerFotoDeGestionate: busqueda.estado === 'encontrado' && busqueda.persona.tieneFoto ? true : undefined,
         });
         onGuardado({ creado: true, nombres: r.usuario.nombres, contrasenaTemporal: r.contrasenaTemporal });
       }
@@ -181,6 +232,20 @@ export const UsuarioFormModal: React.FC<Props> = ({ abierto, usuario, roles, onC
       {errorGeneral && <Alert type="error">{errorGeneral}</Alert>}
 
       <Seccion titulo="Identificación">
+        {!esEdicion && busqueda.estado === 'encontrado' && (
+          <div className="flex items-center gap-[12px] mb-[14px] p-[10px] rounded-md border border-success/30 bg-success/5">
+            <Avatar
+              nombre={busqueda.persona.nombreCompleto}
+              cargarFoto={busqueda.persona.tieneFoto ? () => UsuariosApi.fotoGestionateUrl(busqueda.persona.dni) : undefined}
+              clave={busqueda.persona.dni}
+              className="w-[56px] h-[56px] bg-bg-subtle text-text-muted text-[20px] border border-border"
+            />
+            <div className="min-w-0">
+              <div className="text-[13px] font-semibold text-text-main">{busqueda.persona.nombreCompleto}</div>
+              <div className="text-[12px] text-text-muted">Datos traídos de Gestionate{busqueda.persona.tieneFoto ? ' (con foto)' : ' (sin foto)'}.</div>
+            </div>
+          </div>
+        )}
         <div className="grid grid-cols-[180px_1fr] gap-x-[14px] max-sm:grid-cols-1">
           <Input
             label="DNI / CE"
@@ -195,6 +260,13 @@ export const UsuarioFormModal: React.FC<Props> = ({ abierto, usuario, roles, onC
           />
           <Input label="Nombres y apellidos" value={nombres} onChange={(e) => setNombres(e.target.value)} error={errores.nombres} autoFocus={esEdicion} />
         </div>
+        {!esEdicion && busqueda.estado === 'buscando' && <p className="text-[12px] text-text-muted -mt-[6px] mb-0">Buscando en Gestionate…</p>}
+        {!esEdicion && busqueda.estado === 'no-encontrado' && (
+          <p className="text-[12px] text-text-muted -mt-[6px] mb-0">No aparece en Gestionate: escribe sus nombres y apellidos y se creará con esos datos.</p>
+        )}
+        {!esEdicion && busqueda.estado === 'no-disponible' && (
+          <p className="text-[12px] text-warning -mt-[6px] mb-0">{busqueda.mensaje} Puedes escribir los datos a mano.</p>
+        )}
       </Seccion>
 
       <Seccion titulo="Cargo y contacto (opcional)">
@@ -228,6 +300,9 @@ export const UsuarioFormModal: React.FC<Props> = ({ abierto, usuario, roles, onC
           <>
             <label className="block text-[13px] font-semibold text-text-secondary mb-[6px]">Contraseña inicial</label>
             <div className="flex gap-[10px] max-sm:flex-col">
+              {config?.contrasenaInicialComun && (
+                <OpcionContrasena valor="comun" titulo="La contraseña inicial" detalle="La común de la municipalidad, la misma para todos los usuarios nuevos." />
+              )}
               <OpcionContrasena valor="temporal" titulo="Generar temporal" detalle="El sistema crea una y te la muestra una sola vez." />
               <OpcionContrasena valor="definir" titulo="Definirla ahora" detalle="Tú la escribes y se la comunicas al usuario." />
             </div>
@@ -243,7 +318,7 @@ export const UsuarioFormModal: React.FC<Props> = ({ abierto, usuario, roles, onC
                 />
               </div>
             )}
-            <p className="text-[12px] text-text-muted mt-[10px] mb-0">En ambos casos, el usuario deberá cambiarla en su primer ingreso.</p>
+            <p className="text-[12px] text-text-muted mt-[10px] mb-0">Con cualquiera de las opciones, el usuario deberá cambiarla en su primer ingreso.</p>
           </>
         )}
       </Seccion>

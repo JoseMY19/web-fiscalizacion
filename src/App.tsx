@@ -28,6 +28,7 @@ import { badgesLevantamientos } from './modules/levantamientos/badgesLevantamien
 import { ConfiguracionView } from './modules/configuracion/ConfiguracionView';
 import { MapaIntervencionesView } from './modules/mapa/MapaIntervencionesView';
 import { UsuariosRolesView } from './modules/usuarios/UsuariosRolesView';
+import { PerfilView } from './modules/perfil/PerfilView';
 import { CambiarContrasenaModal } from './modules/auth/CambiarContrasenaModal';
 import { ExpedientesApi, IfiApi, ResolucionesApi } from './api';
 import { Spinner } from './components/common/Common';
@@ -147,6 +148,7 @@ function MainApp() {
         user={user}
         onLogout={logout}
         onChangePassword={() => setMostrarModalContrasena(true)}
+        onOpenProfile={() => navigate('/perfil')}
         badgeCounts={{ ...badgeCounts, ...badgesLev.counts }}
         badgeAlertas={{ ...badgesCentro, ...badgeAlertas, ...badgesLev.alertas }}
       >
@@ -172,6 +174,7 @@ function MainApp() {
           <Route path="/mapa" element={<MapaIntervencionesView />} />
           <Route path="/configuracion" element={<ConfiguracionView />} />
           <Route path="/usuarios" element={<UsuariosRolesView />} />
+          <Route path="/perfil" element={<PerfilView />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </AppLayout>

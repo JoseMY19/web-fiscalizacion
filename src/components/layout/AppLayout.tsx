@@ -4,6 +4,8 @@ import { AvisoSoloLectura } from '../common/AvisoSoloLectura';
 import { CampanaAlertas } from '../../modules/alertas/CampanaAlertas';
 import { FranjaMarca } from '../common/FranjaMarca';
 import { cn } from '../../lib/cn';
+import { Avatar } from '../common/Avatar';
+import { UsuariosApi } from '../../api/usuarios';
 import {
   DashboardIcon,
   ExpedienteIcon,
@@ -48,7 +50,8 @@ export type NavModule =
   | 'busqueda'
   | 'mapa'
   | 'configuracion'
-  | 'usuarios';
+  | 'usuarios'
+  | 'perfil';
 
 interface AppLayoutProps {
   currentModule: NavModule;
@@ -56,6 +59,8 @@ interface AppLayoutProps {
   user: { nombres: string; dni: string; rol: string; rolNombre?: string; permisos?: PermisosUsuario } | null;
   onLogout: () => void;
   onChangePassword?: () => void;
+  /** Abre "Mi perfil" (al tocar la tarjeta del usuario). */
+  onOpenProfile?: () => void;
   children: React.ReactNode;
   badgeCounts?: Partial<Record<NavModule, number>>;
   /** Contador secundario ámbar por módulo (ej. O5: resoluciones esperando la firma del Subgerente). */
@@ -102,6 +107,8 @@ const navItems: NavItemConDef[] = [
   { id: 'mapa', label: 'Mapa de Cobertura', icon: <MapPinIcon size={18} /> },
   { id: 'configuracion', label: 'Configuración y Parámetros', icon: <CalendarIcon size={18} /> },
   { id: 'usuarios', label: 'Usuarios y Roles', icon: <ShieldAlertIcon size={18} /> },
+  // No va en el menú (ningún grupo lo incluye): se abre desde la tarjeta del usuario. Aquí solo da el nombre a la miga de pan.
+  { id: 'perfil', label: 'Mi perfil', icon: <ShieldAlertIcon size={18} /> },
 ];
 
 /**
@@ -129,7 +136,7 @@ function leerGruposCerrados(): string[] {
   }
 }
 
-const MODULOS_SIN_PERMISO = new Set<NavModule>(['metricas', 'dashboard', 'alertas', 'busqueda']);
+const MODULOS_SIN_PERMISO = new Set<NavModule>(['metricas', 'dashboard', 'alertas', 'busqueda', 'perfil']);
 
 /** Si el usuario puede entrar a ese módulo (menú y rutas usan la misma regla). */
 export function puedeVerModulo(modulo: NavModule, permisos: PermisosUsuario | undefined): boolean {
@@ -143,6 +150,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
   user,
   onLogout,
   onChangePassword,
+  onOpenProfile,
   children,
   badgeCounts = {},
   badgeAlertas = {},
@@ -274,17 +282,25 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
         {/* Usuario, cambio de contraseña y cierre de sesión */}
         <div className="relative shrink-0 m-[12px] mt-[4px] py-[12px] px-[12px] rounded-lg bg-white/[0.05] border border-white/10">
           <div className="flex items-center justify-between gap-[8px]">
-            <div className="flex items-center gap-[10px] min-w-0" title={`DNI ${user?.dni ?? ''}`}>
-              <div className="w-[36px] h-[36px] rounded-full bg-linear-to-br from-blue-500 to-blue-800 text-white flex items-center justify-center font-display font-bold text-[13px] shrink-0 ring-2 ring-white/15">
-                {cleanName.charAt(0)}
-              </div>
+            <button
+              type="button"
+              onClick={onOpenProfile}
+              title="Mi perfil"
+              className="flex items-center gap-[10px] min-w-0 flex-1 bg-transparent border-0 p-0 text-left cursor-pointer outline-none focus-visible:ring-1 focus-visible:ring-white/30 rounded-sm"
+            >
+              <Avatar
+                nombre={cleanName}
+                cargarFoto={() => UsuariosApi.miFotoUrl()}
+                clave={user?.dni}
+                className="w-[36px] h-[36px] bg-linear-to-br from-blue-500 to-blue-800 text-white text-[13px] ring-2 ring-white/15"
+              />
               <div className="min-w-0">
                 <div className="text-[13px] font-bold text-white whitespace-nowrap overflow-hidden text-ellipsis" title={cleanName}>
                   {cleanName}
                 </div>
                 <div className="text-[11px] text-white/55 whitespace-nowrap overflow-hidden text-ellipsis" title={cleanRole}>{cleanRole}</div>
               </div>
-            </div>
+            </button>
             <div className="flex items-center gap-[2px]">
               {onChangePassword && (
                 <button
