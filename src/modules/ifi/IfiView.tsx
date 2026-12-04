@@ -41,6 +41,7 @@ import { formatearFecha, formatearFechaHora, hoyLocal } from '../../lib/fechas';
 import { LABEL_FOTO_ACTA } from '../resoluciones/resolucionUi';
 import { FileTextIcon, RefreshCwIcon, EyeIcon, PenToolIcon, CheckIcon, PrinterIcon } from '../../components/icons/Icons';
 
+import { Paginado } from '../../components/common/Paginacion';
 /**
  * Secuencia real de pasos SP4, derivada de leer los use-cases del backend
  * (no inventada): ver comentarios en cada paso más abajo para el porqué de
@@ -586,13 +587,13 @@ export const IfiView: React.FC = () => {
           </div>
         ) : (
           <div className="flex flex-col gap-[12px]">
-            {visibles.map((e, i) =>
+            <Paginado items={visibles}>{(enPagina) => <>{enPagina.map((e, i) =>
               filtro === 'esperando' ? (
                 <TarjetaEsperandoNc key={e.expedienteId} expediente={e} indice={i} onCambio={cargar} />
               ) : (
                 <TarjetaIfi key={e.expedienteId} expediente={e} indice={i} onVer={() => setDetalleExp(e)} />
               ),
-            )}
+            )}</>}</Paginado>
           </div>
         )}
       </div>

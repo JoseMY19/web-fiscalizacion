@@ -5,6 +5,7 @@ import { EstadoPunto, PageHeader, PanelTabla, TABLA } from '../../components/com
 import { formatearFechaHora } from '../../lib/fechas';
 import { EyeIcon, RefreshCwIcon, FileTextIcon } from '../../components/icons/Icons';
 
+import { Paginado } from '../../components/common/Paginacion';
 /**
  * Solo consulta — sin bandeja de aprobar/observar. Las intervenciones de
  * "solo Exhortación" o "solo Constatación" nunca generan Expediente por
@@ -62,7 +63,9 @@ export const ConsultaCampoView: React.FC = () => {
           />
         ) : (
           <div className="overflow-x-auto">
-            <table className={TABLA.tabla}>
+            <Paginado items={items}>
+              {(enPagina) => (
+                <table className={TABLA.tabla}>
               <thead>
                 <tr className={TABLA.encabezado}>
                   <th className={TABLA.th}>Fecha</th>
@@ -73,7 +76,7 @@ export const ConsultaCampoView: React.FC = () => {
                 </tr>
               </thead>
               <tbody>
-                {items.map((item) => (
+                {enPagina.map((item) => (
                   <tr key={item.id} className={TABLA.fila}>
                     <td className={TABLA.td}>
                       <div className="text-[14px] font-bold text-midnight-900">{formatearFechaHora(item.fechaHoraInicio)}</div>
@@ -113,6 +116,8 @@ export const ConsultaCampoView: React.FC = () => {
                 ))}
               </tbody>
             </table>
+              )}
+            </Paginado>
           </div>
         )}
       </PanelTabla>

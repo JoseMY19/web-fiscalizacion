@@ -13,6 +13,7 @@ import { Buscador, EstadoPunto, TABLA, type TonoEstado } from '../../components/
 import { FileTextIcon, SearchIcon } from '../../components/icons/Icons';
 import { formatearFechaHora } from '../../lib/fechas';
 
+import { Paginado } from '../../components/common/Paginacion';
 const ORIGEN: Record<DocumentoFoliado['direccion'], { etiqueta: string; tono: TonoEstado }> = {
   CAMPO: { etiqueta: 'Campo', tono: 'neutro' },
   ENTRADA: { etiqueta: 'Entrada', tono: 'info' },
@@ -104,7 +105,9 @@ export const ExpedienteFoliadoTab: React.FC = () => {
           </div>
 
           <div className="overflow-x-auto">
-            <table className={TABLA.tabla}>
+            <Paginado items={resultado.documentos}>
+              {(enPagina) => (
+                <table className={TABLA.tabla}>
               <thead>
                 <tr className={TABLA.encabezado}>
                   <th className={TABLA.th}>Folio</th>
@@ -115,7 +118,7 @@ export const ExpedienteFoliadoTab: React.FC = () => {
                 </tr>
               </thead>
               <tbody>
-                {resultado.documentos.map((d) => (
+                {enPagina.map((d) => (
                   <tr key={d.clave} className={TABLA.fila}>
                     <td className={`${TABLA.td} text-[14px] font-bold text-midnight-900 tabular-nums`}>{d.folio}</td>
                     <td className={TABLA.td}>
@@ -138,6 +141,8 @@ export const ExpedienteFoliadoTab: React.FC = () => {
                 ))}
               </tbody>
             </table>
+              )}
+            </Paginado>
           </div>
 
           <div className="py-[18px] px-[24px] border-t border-border">

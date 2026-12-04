@@ -8,6 +8,7 @@ import { SelectorOpciones } from '../../components/common/SelectorOpciones';
 import { FileTextIcon, PlusIcon } from '../../components/icons/Icons';
 import { formatearFechaHora } from '../../lib/fechas';
 
+import { Paginado } from '../../components/common/Paginacion';
 interface FormEntrada {
   origen: string;
   numeroSgd: string;
@@ -155,7 +156,9 @@ export const EntradasTab: React.FC = () => {
         />
       ) : (
         <div className="overflow-x-auto">
-          <table className={TABLA.tabla}>
+          <Paginado items={items}>
+            {(enPagina) => (
+              <table className={TABLA.tabla}>
             <thead>
               <tr className={TABLA.encabezado}>
                 <th className={TABLA.th}>Documento</th>
@@ -166,7 +169,7 @@ export const EntradasTab: React.FC = () => {
               </tr>
             </thead>
             <tbody>
-              {items.map((d) => (
+              {enPagina.map((d) => (
                 <tr key={d.clave} className={TABLA.fila}>
                   <td className={TABLA.td}>
                     <div className="text-[14px] font-bold text-midnight-900">{d.tipo}</div>
@@ -202,6 +205,8 @@ export const EntradasTab: React.FC = () => {
               ))}
             </tbody>
           </table>
+            )}
+          </Paginado>
         </div>
       )}
 

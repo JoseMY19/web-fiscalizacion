@@ -10,6 +10,7 @@ import { RegistrarSolicitudModal } from './RegistrarSolicitudModal';
 import { SolicitudPanel } from './SolicitudPanel';
 import { CLASE_NIVEL, ETIQUETA_ESTADO, ETIQUETA_PASO, VARIANTE_ESTADO, cuentaRegresiva, tipoMedidaTexto, useAhora } from './levantamientoUi';
 
+import { Paginado } from '../../components/common/Paginacion';
 type Pestana = keyof BandejaLevantamientos;
 
 const PESTANAS: { clave: Pestana; titulo: string; ayuda: string }[] = [
@@ -183,7 +184,9 @@ const TablaSolicitudes: React.FC<{
   onVer: (id: string) => void;
 }> = ({ filas, pestana, ahora, onVer }) => (
   <div className="overflow-x-auto">
-    <table className={TABLA.tabla}>
+    <Paginado items={filas}>
+      {(enPagina) => (
+        <table className={TABLA.tabla}>
       <thead>
         <tr className={TABLA.encabezado}>
           <th className={TABLA.th}>Medida</th>
@@ -194,7 +197,7 @@ const TablaSolicitudes: React.FC<{
         </tr>
       </thead>
       <tbody>
-        {filas.map((s) => {
+        {enPagina.map((s) => {
           const plazo = cuentaRegresiva(s.venceEn, s.esClausura, ahora);
           return (
             <tr key={s.id} className={cn(TABLA.fila, pestana === 'enEvaluacion' && plazo.nivel === 'rojo' && 'bg-danger-bg')}>
@@ -245,5 +248,7 @@ const TablaSolicitudes: React.FC<{
         })}
       </tbody>
     </table>
+      )}
+    </Paginado>
   </div>
 );
