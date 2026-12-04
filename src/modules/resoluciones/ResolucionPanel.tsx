@@ -1074,7 +1074,7 @@ export const ResolucionPanel: React.FC<Props> = ({ expedienteId, numeroExpedient
             Registrar notificación
           </Button>
         </div>
-        <EntregarA modulo="recursos" etapa="Recursos" destinatarioId={destinatarioRecursos} comentario={comentarioRecursos} onDestinatario={setDestinatarioRecursos} onComentario={setComentarioRecursos} />
+        <EntregarA etapa="Recursos" destinatarioId={destinatarioRecursos} comentario={comentarioRecursos} onDestinatario={setDestinatarioRecursos} onComentario={setComentarioRecursos} />
         </div>
       ) : undefined,
   });

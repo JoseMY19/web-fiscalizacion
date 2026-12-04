@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Alert, Badge, Button, Modal, Select, Spinner, Textarea } from '../../components/common/Common';
+import { Alert, Badge, Button, Modal, Spinner } from '../../components/common/Common';
+import { EntregarA } from '../../components/common/EntregarA';
 import { DestinatariosDerivacion, EventoLinea, LineaTiempo, TrazabilidadApi } from '../../api/trazabilidad';
 import { formatearFechaHora } from '../../lib/fechas';
 import { cn } from '../../lib/cn';
@@ -184,20 +185,7 @@ const DerivarModal: React.FC<{ expedienteId: string; info: DestinatariosDerivaci
       }
     >
       {error && <Alert type="error">{error}</Alert>}
-      {info.destinatarios.length === 0 ? (
-        <Alert type="warning">No hay ninguna persona activa que pueda trabajar esa etapa. Avisa al administrador del sistema.</Alert>
-      ) : (
-        <Select label="Entregar a *" value={destinatarioId} onChange={(e) => setDestinatarioId(e.target.value)} helperText="Personas que pueden trabajar la siguiente etapa.">
-          <option value="">Elige a la persona…</option>
-          {info.destinatarios.map((d) => (
-            <option key={d.id} value={d.id}>
-              {d.nombres}
-              {d.cargo ? ` — ${d.cargo}` : ''}
-            </option>
-          ))}
-        </Select>
-      )}
-      <Textarea label="Comentario (opcional)" rows={3} value={comentario} onChange={(e) => setComentario(e.target.value)} placeholder="Algo que deba saber quien lo recibe" />
+      <EntregarA etapa={info.siguienteEtapaEtiqueta ?? 'la siguiente etapa'} destinatarioId={destinatarioId} comentario={comentario} onDestinatario={setDestinatarioId} onComentario={setComentario} />
     </Modal>
   );
 };
