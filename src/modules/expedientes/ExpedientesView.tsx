@@ -533,7 +533,6 @@ export const ExpedientesView: React.FC = () => {
         <p className="text-[13px] text-text-secondary mt-0 mb-0">Al aprobar, el expediente pasa a la elaboración del IFI. Dile a quién se lo entregas.</p>
         {entrega && (
           <EntregarA
-            modulo="ifi"
             etapa="Instrucción (IFI)"
             destinatarioId={entregaDestinatario}
             comentario={entregaComentario}

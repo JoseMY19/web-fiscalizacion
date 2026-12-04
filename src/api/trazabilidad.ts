@@ -51,7 +51,17 @@ export interface DerivadoAMi {
   fecha: string;
 }
 
+export interface PersonaActiva {
+  id: string;
+  dni: string;
+  nombres: string;
+  cargo: string | null;
+  rolNombre: string;
+}
+
 export const TrazabilidadApi = {
+  /** Todas las personas activas (a cualquiera se le puede entregar un expediente). */
+  personas: () => apiClient<PersonaActiva[]>('/trazabilidad/personas'),
   listar: (busqueda?: string) =>
     apiClient<{ filas: FilaSeguimiento[]; limitado: boolean }>(`/trazabilidad/expedientes${busqueda?.trim() ? `?busqueda=${encodeURIComponent(busqueda.trim())}` : ''}`),
   obtener: (id: string) => apiClient<LineaTiempo>(`/trazabilidad/expedientes/${id}`),

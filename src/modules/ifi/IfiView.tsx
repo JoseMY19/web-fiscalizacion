@@ -193,6 +193,8 @@ export const IfiView: React.FC = () => {
   const [fechaNotificacion, setFechaNotificacion] = useState(hoyLocal());
   // Al notificar el IFI termina la instrucción: hay que decir a quién pasa el expediente (Resolución).
   const [destinatarioIfi, setDestinatarioIfi] = useState('');
+  // Si el IFI recomendó archivar, el caso queda en Instrucción: no se entrega a nadie.
+  const archivarIfi = detalleExp?.expedienteId === notificarModal.expId && detalleExp?.recomendacion === 'ARCHIVAR';
   const [comentarioIfi, setComentarioIfi] = useState('');
 
   const [firmarModal, setFirmarModal] = useState<{ isOpen: boolean; expId: string; numero: string }>({
@@ -484,13 +486,13 @@ export const IfiView: React.FC = () => {
       setMessage({ type: 'error', text: 'La fecha de notificación no puede estar vacía ni ser una fecha futura.' });
       return;
     }
-    if (!destinatarioIfi) {
+    if (!archivarIfi && !destinatarioIfi) {
       setMessage({ type: 'error', text: 'Elige a quién se entrega el expediente para la Resolución.' });
       return;
     }
     setActionLoading(true);
     try {
-      await IfiApi.notificarIfi(notificarModal.expId, fechaNotificacion, destinatarioIfi, comentarioIfi);
+      await IfiApi.notificarIfi(notificarModal.expId, fechaNotificacion, archivarIfi ? undefined : destinatarioIfi, comentarioIfi);
       setDestinatarioIfi('');
       setComentarioIfi('');
       const numero = notificarModal.numero;
@@ -1091,14 +1093,17 @@ export const IfiView: React.FC = () => {
           onChange={(e) => setFechaNotificacion(e.target.value)}
           helperText="La fecha real en que el administrado recibió el IFI. No puede ser una fecha futura."
         />
+        {archivarIfi ? (
+          <p className="text-[13px] text-text-secondary mt-[14px] mb-0">El IFI recomienda <strong>archivar</strong>: el expediente queda en Instrucción y no se entrega a nadie.</p>
+        ) : (
         <EntregarA
-          modulo="resoluciones"
-          etapa="Resolución"
-          destinatarioId={destinatarioIfi}
-          comentario={comentarioIfi}
-          onDestinatario={setDestinatarioIfi}
-          onComentario={setComentarioIfi}
-        />
+            etapa="Resolución"
+            destinatarioId={destinatarioIfi}
+            comentario={comentarioIfi}
+            onDestinatario={setDestinatarioIfi}
+            onComentario={setComentarioIfi}
+          />
+        )}
       </Modal>
 
       {/* Modal Documentos Adjuntos del IFI */}

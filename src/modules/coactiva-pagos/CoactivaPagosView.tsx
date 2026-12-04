@@ -442,7 +442,7 @@ export const CoactivaPagosView: React.FC = () => {
           <input type="checkbox" className="mt-[3px]" checked={requiereMedida} onChange={(e) => setRequiereMedida(e.target.checked)} />
           Requiere apoyo de fuerza pública / ejecución coactiva de medida complementaria (clausura / descerraje)
         </label>
-        <EntregarA modulo="coactiva" etapa="Ejecución coactiva" destinatarioId={destinatarioCoactiva} comentario={comentarioCoactiva} onDestinatario={setDestinatarioCoactiva} onComentario={setComentarioCoactiva} />
+        <EntregarA etapa="Ejecución coactiva" destinatarioId={destinatarioCoactiva} comentario={comentarioCoactiva} onDestinatario={setDestinatarioCoactiva} onComentario={setComentarioCoactiva} />
         <p className="mt-[14px] mb-0 text-[13px] font-semibold text-primary-700">{pasoSiguiente}</p>
       </PanelDetalle>
     </div>

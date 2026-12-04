@@ -268,7 +268,7 @@ export const IfiApi = {
       method: 'PATCH',
       body: JSON.stringify({ numeroInforme }),
     }),
-  notificarIfi: (expedienteId: string, fechaNotificacion: string, destinatarioId: string, comentario?: string) =>
+  notificarIfi: (expedienteId: string, fechaNotificacion: string, destinatarioId: string | undefined, comentario?: string) =>
     apiClient<{ ok: true }>(`/ifi/${expedienteId}/notificar`, {
       method: 'PATCH',
       body: JSON.stringify({ fechaNotificacion, destinatarioId, comentario: comentario?.trim() || undefined }),
