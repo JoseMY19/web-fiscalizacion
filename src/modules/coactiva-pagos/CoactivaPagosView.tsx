@@ -9,6 +9,8 @@ import { Alert, Button, EmptyState, Input, Modal, Select, Spinner } from '../../
 import { Buscador, EstadoPunto, PageHeader, PanelDetalle, PanelTabla, SegmentedTabs, TABLA } from '../../components/common/PageKit';
 import { PagadoBadge } from '../../components/common/PagadoBadge';
 import { formatearFecha, hoyLocal } from '../../lib/fechas';
+import { useConfirm } from '../../context/ConfirmContext';
+import { AccionCanceladaError, conAvisoDePlazo } from '../../lib/plazoEnCurso';
 import { CheckCircleIcon, FileTextIcon, RefreshCwIcon } from '../../components/icons/Icons';
 
 type MotivoFirmeza = CandidatoActoFirme['motivo'];
@@ -55,7 +57,10 @@ export const CoactivaPagosView: React.FC = () => {
   const [actionLoading, setActionLoading] = useState(false);
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
-  const candidatos = useLista(CoactivaPagosApi.listarCandidatosActoFirme);
+  const confirm = useConfirm();
+  const [incluirPlazoEnCurso, setIncluirPlazoEnCurso] = useState(false);
+  const cargarCandidatos = useCallback(() => CoactivaPagosApi.listarCandidatosActoFirme(incluirPlazoEnCurso), [incluirPlazoEnCurso]);
+  const candidatos = useLista(cargarCandidatos);
   const pendientesDerivacion = useLista(CoactivaPagosApi.listarPendientesDerivacion);
 
   // Declaratoria de acto firme (ventana)
@@ -82,13 +87,15 @@ export const CoactivaPagosView: React.FC = () => {
     setActionLoading(true);
     setErrorDeclarar(null);
     try {
-      await CoactivaPagosApi.declararActoFirme(candidato.expedienteId, motivoFirmeza, fechaFirmeza);
+      await conAvisoDePlazo(confirm, (confirmarPlazo) =>
+        CoactivaPagosApi.declararActoFirme(candidato.expedienteId, motivoFirmeza, fechaFirmeza, confirmarPlazo),
+      );
       setMessage({ type: 'success', text: `Expediente ${candidato.numeroExpediente} declarado como ACTO FIRME (${MOTIVO_CORTO[motivoFirmeza]}).` });
       setCandidato(null);
       candidatos.recargar();
       pendientesDerivacion.recargar();
     } catch (err: any) {
-      setErrorDeclarar(err.message || 'Error al declarar acto firme.');
+      if (!(err instanceof AccionCanceladaError)) setErrorDeclarar(err.message || 'Error al declarar acto firme.');
     } finally {
       setActionLoading(false);
     }
@@ -210,6 +217,12 @@ export const CoactivaPagosView: React.FC = () => {
               onChange={setPestana}
             />
             <div className="flex items-center gap-[10px] flex-wrap">
+              {pestana === 'declarar' && (
+                <label className="flex items-center gap-[8px] text-[12px] font-semibold text-text-secondary border border-border rounded-[6px] py-[6px] px-[10px] cursor-pointer bg-white">
+                  <input type="checkbox" checked={incluirPlazoEnCurso} onChange={(e) => setIncluirPlazoEnCurso(e.target.checked)} />
+                  Incluir casos con plazo en curso
+                </label>
+              )}
               <Buscador value={busqueda} onChange={setBusqueda} placeholder="Buscar por N° de expediente" />
             </div>
           </>
@@ -257,7 +270,7 @@ export const CoactivaPagosView: React.FC = () => {
                       </td>
                       <td className={`${TABLA.td} text-[13px] text-text-secondary`}>{MOTIVO_CORTO[c.motivo]}</td>
                       <td className={`${TABLA.td} text-[13px] text-text-secondary`}>
-                        {c.fechaVencimientoPlazo ? `Venció el ${formatearFecha(c.fechaVencimientoPlazo)}` : '—'}
+                        {c.fechaVencimientoPlazo ? `${c.plazoEnCurso ? 'Plazo en curso: vence el' : 'Venció el'} ${formatearFecha(c.fechaVencimientoPlazo)}` : '—'}
                       </td>
                       <td className={`${TABLA.td} text-right`}>
                         <Button variant="primary" size="sm" onClick={() => abrirDeclaratoria(c)}>
