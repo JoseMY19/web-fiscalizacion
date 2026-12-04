@@ -16,6 +16,7 @@ import { socket } from '../../lib/socket';
 import { TarjetaObservada, TarjetaPorValidar } from './TarjetasBandeja';
 import { NuevaActaWizard } from '../nueva-acta/NuevaActaWizard';
 
+import { Paginado } from '../../components/common/Paginacion';
 type Pestana = 'validar' | 'observadas' | 'digitalizar';
 
 /** Expediente abierto en el panel de detalle; `decidir` = viene de la bandeja y se puede aprobar u observar desde ahí. */
@@ -243,7 +244,7 @@ export const ExpedientesView: React.FC = () => {
               </div>
             ) : (
               <div className="flex flex-col gap-[12px]">
-                {filteredExpedientes.map((exp, i) => (
+                <Paginado items={filteredExpedientes}>{(enPagina) => <>{enPagina.map((exp, i) => (
                   <TarjetaPorValidar
                     key={exp.id}
                     expediente={exp}
@@ -264,7 +265,7 @@ export const ExpedientesView: React.FC = () => {
                         : []),
                     ]}
                   />
-                ))}
+                ))}</>}</Paginado>
               </div>
             ))}
 
@@ -276,7 +277,7 @@ export const ExpedientesView: React.FC = () => {
               </div>
             ) : (
               <div className="flex flex-col gap-[12px]">
-                {observadas.map((obs, i) => (
+                <Paginado items={observadas}>{(enPagina) => <>{enPagina.map((obs, i) => (
                   <TarjetaObservada
                     key={obs.id}
                     observada={obs}
@@ -285,7 +286,7 @@ export const ExpedientesView: React.FC = () => {
                     onCorregido={cargar}
                     acciones={[{ etiqueta: 'Enviar a validación', deshabilitada: actionLoading, onClick: () => handleReenviarValidacion(obs) }]}
                   />
-                ))}
+                ))}</>}</Paginado>
               </div>
             ))}
         </div>

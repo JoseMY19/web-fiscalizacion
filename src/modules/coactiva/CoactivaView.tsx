@@ -10,6 +10,7 @@ import { CheckCircleIcon, EyeIcon, RefreshCwIcon } from '../../components/icons/
 import { CoactivaPanel } from './CoactivaPanel';
 import { estadoCoactivo, montoSoles, siguientePasoCoactivo } from './coactivaUi';
 
+import { Paginado } from '../../components/common/Paginacion';
 type Pestana = keyof BandejaCoactiva;
 
 const PESTANAS: { clave: Pestana; titulo: string; ayuda: string }[] = [
@@ -136,7 +137,9 @@ const EstadoCelda: React.FC<{ variante: Variante; children: React.ReactNode }> =
 
 const TablaCoactiva: React.FC<{ filas: CasoCoactivoItem[]; onVer: (id: string) => void }> = ({ filas, onVer }) => (
   <div className="overflow-x-auto">
-    <table className={TABLA.tabla}>
+    <Paginado items={filas}>
+      {(enPagina) => (
+        <table className={TABLA.tabla}>
       <thead>
         <tr className={TABLA.encabezado}>
           <th className={TABLA.th}>Expediente / sanción</th>
@@ -147,7 +150,7 @@ const TablaCoactiva: React.FC<{ filas: CasoCoactivoItem[]; onVer: (id: string) =
         </tr>
       </thead>
       <tbody>
-        {filas.map((c) => {
+        {enPagina.map((c) => {
           const est = estadoCoactivo(c.situacion.estado);
           return (
             <tr key={c.actoFirmeId} className={TABLA.fila}>
@@ -176,5 +179,7 @@ const TablaCoactiva: React.FC<{ filas: CasoCoactivoItem[]; onVer: (id: string) =
         })}
       </tbody>
     </table>
+      )}
+    </Paginado>
   </div>
 );

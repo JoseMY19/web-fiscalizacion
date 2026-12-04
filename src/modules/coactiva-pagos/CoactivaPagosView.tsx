@@ -13,6 +13,7 @@ import { useConfirm } from '../../context/ConfirmContext';
 import { AccionCanceladaError, conAvisoDePlazo } from '../../lib/plazoEnCurso';
 import { CheckCircleIcon, FileTextIcon, RefreshCwIcon } from '../../components/icons/Icons';
 
+import { Paginado } from '../../components/common/Paginacion';
 type MotivoFirmeza = CandidatoActoFirme['motivo'];
 type Pestana = 'declarar' | 'derivar';
 
@@ -248,7 +249,9 @@ export const CoactivaPagosView: React.FC = () => {
             />
           ) : (
             <div className="overflow-x-auto">
-              <table className={TABLA.tabla}>
+              <Paginado items={filasDeclarar}>
+                {(enPagina) => (
+                  <table className={TABLA.tabla}>
                 <thead>
                   <tr className={TABLA.encabezado}>
                     <th className={TABLA.th}>Expediente</th>
@@ -258,7 +261,7 @@ export const CoactivaPagosView: React.FC = () => {
                   </tr>
                 </thead>
                 <tbody>
-                  {filasDeclarar.map((c) => (
+                  {enPagina.map((c) => (
                     <tr key={c.expedienteId} className={TABLA.fila}>
                       <td className={TABLA.td}>
                         <div className="text-[14px] font-bold text-midnight-900">{c.numeroExpediente}</div>
@@ -281,6 +284,8 @@ export const CoactivaPagosView: React.FC = () => {
                   ))}
                 </tbody>
               </table>
+                )}
+              </Paginado>
             </div>
           )
         ) : filasDerivar.length === 0 ? (
@@ -292,7 +297,9 @@ export const CoactivaPagosView: React.FC = () => {
           />
         ) : (
           <div className="overflow-x-auto">
-            <table className={TABLA.tabla}>
+            <Paginado items={filasDerivar}>
+              {(enPagina) => (
+                <table className={TABLA.tabla}>
               <thead>
                 <tr className={TABLA.encabezado}>
                   <th className={TABLA.th}>Expediente</th>
@@ -302,7 +309,7 @@ export const CoactivaPagosView: React.FC = () => {
                 </tr>
               </thead>
               <tbody>
-                {filasDerivar.map((a) => (
+                {enPagina.map((a) => (
                   <tr key={a.expedienteId} className={TABLA.fila}>
                     <td className={TABLA.td}>
                       <div className="text-[14px] font-bold text-midnight-900">{a.numeroExpediente}</div>
@@ -335,6 +342,8 @@ export const CoactivaPagosView: React.FC = () => {
                 ))}
               </tbody>
             </table>
+              )}
+            </Paginado>
           </div>
         )}
       </PanelTabla>

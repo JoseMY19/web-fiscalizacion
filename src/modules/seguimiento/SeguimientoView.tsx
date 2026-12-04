@@ -5,6 +5,7 @@ import { CheckCircleIcon } from '../../components/icons/Icons';
 import { DerivadoAMi, EtapaCodigo, FilaSeguimiento, TrazabilidadApi } from '../../api/trazabilidad';
 import { formatearFecha, formatearFechaHora } from '../../lib/fechas';
 import { SeguimientoPanel } from './SeguimientoPanel';
+import { Paginado } from '../../components/common/Paginacion';
 
 type Pestana = 'todos' | 'mios';
 
@@ -97,7 +98,9 @@ export const SeguimientoView: React.FC = () => {
             <EmptyState icon={<CheckCircleIcon size={40} color="var(--color-success)" />} title="Nada derivado a ti" description="Cuando alguien te derive un expediente, aparecerá aquí." />
           ) : (
             <div className="overflow-x-auto">
-              <table className={TABLA.tabla}>
+              <Paginado items={mios}>
+                {(enPagina) => (
+                  <table className={TABLA.tabla}>
                 <thead>
                   <tr className={TABLA.encabezado}>
                     <th className={TABLA.th}>Expediente</th>
@@ -107,7 +110,7 @@ export const SeguimientoView: React.FC = () => {
                   </tr>
                 </thead>
                 <tbody>
-                  {mios.map((m) => (
+                  {enPagina.map((m) => (
                     <tr key={m.expedienteId} className={`${TABLA.fila} cursor-pointer`} onClick={() => setAbierto({ id: m.expedienteId, numero: m.numeroExpediente })}>
                       <td className={TABLA.td}>
                         <div className="text-[14px] font-bold text-midnight-900">{m.numeroExpediente}</div>
@@ -120,6 +123,8 @@ export const SeguimientoView: React.FC = () => {
                   ))}
                 </tbody>
               </table>
+                )}
+              </Paginado>
             </div>
           )}
         </PanelTabla>
@@ -150,7 +155,9 @@ export const SeguimientoView: React.FC = () => {
             <EmptyState title="Sin resultados" description="No hay expedientes con esos filtros." />
           ) : (
             <div className="overflow-x-auto">
-              <table className={TABLA.tabla}>
+              <Paginado items={visibles}>
+                {(enPagina) => (
+                  <table className={TABLA.tabla}>
                 <thead>
                   <tr className={TABLA.encabezado}>
                     <th className={TABLA.th}>Expediente</th>
@@ -160,7 +167,7 @@ export const SeguimientoView: React.FC = () => {
                   </tr>
                 </thead>
                 <tbody>
-                  {visibles.map((f) => (
+                  {enPagina.map((f) => (
                     <tr key={f.expedienteId} className={`${TABLA.fila} cursor-pointer`} onClick={() => setAbierto({ id: f.expedienteId, numero: f.numeroExpediente })}>
                       <td className={TABLA.td}>
                         <div className="text-[14px] font-bold text-midnight-900">{f.numeroExpediente}</div>
@@ -185,6 +192,8 @@ export const SeguimientoView: React.FC = () => {
                   ))}
                 </tbody>
               </table>
+                )}
+              </Paginado>
             </div>
           )}
           {limitado && <p className="text-[12px] text-text-muted p-[14px] m-0">Se muestran los 500 expedientes más recientes. Usa el buscador para encontrar uno anterior.</p>}

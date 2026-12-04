@@ -11,6 +11,7 @@ import { SelectorOpciones } from '../../components/common/SelectorOpciones';
 import { FileTextIcon, PlusIcon } from '../../components/icons/Icons';
 import { formatearFecha, hoyLocal } from '../../lib/fechas';
 
+import { Paginado } from '../../components/common/Paginacion';
 /**
  * Medidas cautelares (ES2): resolución de URGENCIA de la Subgerencia que
  * ordena una medida (paralización, retiro, demolición…) ante un caso grave.
@@ -143,7 +144,9 @@ export const CautelaresView: React.FC = () => {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className={TABLA.tabla}>
+            <Paginado items={visibles}>
+              {(enPagina) => (
+                <table className={TABLA.tabla}>
               <thead>
                 <tr className={TABLA.encabezado}>
                   <th className={TABLA.th}>Administrado</th>
@@ -154,7 +157,7 @@ export const CautelaresView: React.FC = () => {
                 </tr>
               </thead>
               <tbody>
-                {visibles.map((m) => (
+                {enPagina.map((m) => (
                   <tr key={m.id} onClick={() => setDetalleId(m.id)} className={`${TABLA.fila} cursor-pointer`}>
                     <td className={TABLA.td}>
                       <div className="text-[13.5px] font-semibold text-text-main">{m.administrado?.nombre ?? 'Sin identificar'}</div>
@@ -179,6 +182,8 @@ export const CautelaresView: React.FC = () => {
                 ))}
               </tbody>
             </table>
+              )}
+            </Paginado>
           </div>
         )}
       </PanelTabla>

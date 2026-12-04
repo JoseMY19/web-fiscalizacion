@@ -9,6 +9,7 @@ import { RegistrarSolicitudPrescripcionModal } from './RegistrarSolicitudPrescri
 import { PrescripcionPanel } from './PrescripcionPanel';
 import { ETIQUETA_PASO_PRESCRIPCION, resumenMultas } from './prescripcionUi';
 
+import { Paginado } from '../../components/common/Paginacion';
 type Pestana = 'enEvaluacion' | 'resueltas';
 
 /**
@@ -100,7 +101,9 @@ export const PrescripcionView: React.FC = () => {
           <EmptyState llenarPantalla icon={<CheckCircleIcon size={40} color="var(--color-success)" />} title="Nada en esta pestaña" />
         ) : (
           <div className="overflow-x-auto">
-            <table className={TABLA.tabla}>
+            <Paginado items={filas}>
+              {(enPagina) => (
+                <table className={TABLA.tabla}>
               <thead>
                 <tr className={TABLA.encabezado}>
                   <th className={TABLA.th}>Administrado</th>
@@ -111,7 +114,7 @@ export const PrescripcionView: React.FC = () => {
                 </tr>
               </thead>
               <tbody>
-                {filas.map((s) => (
+                {enPagina.map((s) => (
                   <tr key={s.id} className={TABLA.fila}>
                     <td className={TABLA.td}>
                       <div className="text-[14px] font-bold text-midnight-900">{s.administradoNombre}</div>
@@ -144,6 +147,8 @@ export const PrescripcionView: React.FC = () => {
                 ))}
               </tbody>
             </table>
+              )}
+            </Paginado>
           </div>
         )}
       </PanelTabla>

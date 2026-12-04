@@ -6,6 +6,7 @@ import { SelectorOpciones } from '../../components/common/SelectorOpciones';
 import { FileTextIcon } from '../../components/icons/Icons';
 import { formatearFechaHora } from '../../lib/fechas';
 
+import { Paginado } from '../../components/common/Paginacion';
 function tamano(bytes: number): string {
   return bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
@@ -95,7 +96,9 @@ export const GeneradosTab: React.FC = () => {
 
       {items !== null && items.length > 0 && (
         <div className="overflow-x-auto">
-          <table className={TABLA.tabla}>
+          <Paginado items={items}>
+            {(enPagina) => (
+              <table className={TABLA.tabla}>
             <thead>
               <tr className={TABLA.encabezado}>
                 <th className={TABLA.th}>Documento</th>
@@ -106,7 +109,7 @@ export const GeneradosTab: React.FC = () => {
               </tr>
             </thead>
             <tbody>
-              {items.map((d) => (
+              {enPagina.map((d) => (
                 <tr key={d.id} className={TABLA.fila}>
                   <td className={TABLA.td}>
                     <div className="text-[14px] font-bold text-midnight-900">{LABEL_TIPO_GUARDADO[d.tipo] ?? d.tipo}</div>
@@ -132,6 +135,8 @@ export const GeneradosTab: React.FC = () => {
               ))}
             </tbody>
           </table>
+            )}
+          </Paginado>
         </div>
       )}
     </>
