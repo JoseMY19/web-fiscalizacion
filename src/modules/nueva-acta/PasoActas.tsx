@@ -89,6 +89,7 @@ export const PasoActas: React.FC<Props> = ({ form, onCambio }) => {
           <Opciones<boolean>
             etiqueta="¿Se entregó la notificación de cargo en el acto? *"
             valor={form.ncEntregada}
+            columnas={2}
             opciones={[
               { valor: true, etiqueta: 'Sí, se entregó', detalle: 'Hay fecha y receptor en el papel' },
               { valor: false, etiqueta: 'No, quedó pendiente', detalle: 'Se notificará en el domicilio' },
