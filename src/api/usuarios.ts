@@ -28,6 +28,7 @@ export interface Usuario {
   ultimoAcceso: string | null;
   tieneDispositivo: boolean;
   tieneFirmaRegistrada?: boolean;
+  tieneFoto?: boolean;
   createdAt: string;
 }
 
@@ -43,12 +44,36 @@ export interface CrearUsuarioPayload {
   cargo?: string;
   correo?: string;
   contrasena?: string;
+  /** Usa la contraseña inicial común configurada en el servidor. */
+  usarContrasenaInicial?: boolean;
+  /** Trae la foto de la persona desde Gestionate. */
+  traerFotoDeGestionate?: boolean;
 }
 
 export interface CrearUsuarioResponse {
   usuario: Usuario;
   contrasenaTemporal: string | null;
+  fotoGuardada?: boolean;
 }
+
+export interface ConfigAltaUsuario {
+  contrasenaInicialComun: boolean;
+  gestionateConfigurado: boolean;
+}
+
+export interface PersonaGestionate {
+  dni: string;
+  nombres: string;
+  apellidos: string;
+  nombreCompleto: string;
+  tieneFoto: boolean;
+}
+
+/** Resultado de buscar a una persona en Gestionate: no aparecer allí es normal, no es un error. */
+export type ResultadoGestionate =
+  | { estado: 'encontrado'; persona: PersonaGestionate }
+  | { estado: 'no-encontrado' }
+  | { estado: 'no-disponible'; mensaje: string };
 
 export interface EditarUsuarioPayload {
   nombres?: string;
@@ -77,6 +102,18 @@ export interface RolesResponse {
 // ============================================================================
 // API
 // ============================================================================
+
+/** Descarga una imagen protegida (lleva el token) y devuelve una URL local para <img>. null si no existe. */
+async function descargarImagen(ruta: string): Promise<string | null> {
+  const token = getToken();
+  try {
+    const res = await fetch(`${BASE_URL}${ruta}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+    if (!res.ok) return null;
+    return URL.createObjectURL(await res.blob());
+  } catch {
+    return null;
+  }
+}
 
 export const UsuariosApi = {
   listar: (busqueda?: string, rolId?: string, activo?: boolean, pagina: number = 1, porPagina: number = 10) => {
@@ -134,6 +171,38 @@ export const UsuariosApi = {
   obtenerAuditoria: (id: string) => apiClient<AuditoriaItem[]>(`/usuarios/${id}/auditoria`),
 
   listarRolesParaSelect: () => apiClient<RolesResponse>('/roles'),
+
+  configAlta: () => apiClient<ConfigAltaUsuario>('/usuarios/config-alta'),
+
+  consultarGestionate: async (dni: string): Promise<ResultadoGestionate> => {
+    const token = getToken();
+    try {
+      const res = await fetch(`${BASE_URL}/gestionate/personal/${encodeURIComponent(dni)}`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+      if (res.status === 404) return { estado: 'no-encontrado' };
+      if (!res.ok) {
+        const cuerpo = await res.json().catch(() => null);
+        return { estado: 'no-disponible', mensaje: cuerpo?.message || 'No se pudo consultar Gestionate.' };
+      }
+      return { estado: 'encontrado', persona: (await res.json()) as PersonaGestionate };
+    } catch {
+      return { estado: 'no-disponible', mensaje: 'No hay conexión con el servidor.' };
+    }
+  },
+
+  /** Foto de una persona de Gestionate (vista previa antes de crear al usuario). */
+  fotoGestionateUrl: (dni: string) => descargarImagen(`/gestionate/personal/${encodeURIComponent(dni)}/foto`),
+
+  /** Foto guardada de un usuario del sistema. null si no tiene. */
+  fotoUrl: (id: string) => descargarImagen(`/usuarios/${id}/foto`),
+
+  // ---- Mi perfil (el usuario con sesión iniciada) ----
+  miPerfil: () => apiClient<Usuario>('/auth/me/perfil'),
+
+  miFotoUrl: () => descargarImagen('/auth/me/foto'),
+
+  sincronizarMiFoto: () => apiClient<{ fotoGuardada: boolean }>('/auth/me/foto/sincronizar', { method: 'POST' }),
 
   // Obtiene la URL de la firma del usuario (blob PNG)
   obtenerFirmaUrl: async (id: string): Promise<string | null> => {
