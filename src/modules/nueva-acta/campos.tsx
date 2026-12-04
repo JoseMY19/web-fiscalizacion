@@ -27,14 +27,18 @@ interface OpcionesProps<T extends string | boolean> {
   valor: T | null;
   opciones: { valor: T; etiqueta: string; detalle?: string }[];
   onChange: (v: T) => void;
+  /** Con columnas, las opciones ocupan el ancho en partes iguales (para elegir entre pocas opciones con detalle). */
+  columnas?: 2 | 3;
 }
 
-/** Opciones tipo botón (una sola elegida). */
-export function Opciones<T extends string | boolean>({ etiqueta, valor, opciones, onChange }: OpcionesProps<T>) {
+const COLUMNAS = { 2: 'grid grid-cols-2 max-sm:grid-cols-1', 3: 'grid grid-cols-3 max-md:grid-cols-1' } as const;
+
+/** Opciones tipo tarjeta con punto de selección (una sola elegida), igual que la contraseña inicial de "Nuevo usuario". */
+export function Opciones<T extends string | boolean>({ etiqueta, valor, opciones, onChange, columnas }: OpcionesProps<T>) {
   return (
     <div className="mb-[14px]">
       {etiqueta && <div className="block text-[13px] font-semibold text-text-secondary mb-[6px]">{etiqueta}</div>}
-      <div className="flex gap-[10px] flex-wrap">
+      <div className={cn('gap-[10px]', columnas ? COLUMNAS[columnas] : 'flex flex-wrap')}>
         {opciones.map((o) => {
           const activa = valor === o.valor;
           return (
@@ -44,12 +48,22 @@ export function Opciones<T extends string | boolean>({ etiqueta, valor, opciones
               onClick={() => onChange(o.valor)}
               aria-pressed={activa}
               className={cn(
-                'text-left py-[10px] px-[14px] rounded-sm border cursor-pointer bg-white [transition:all_150ms] min-w-[120px]',
+                'flex items-start gap-[10px] text-left p-[14px] rounded-md border cursor-pointer bg-white [transition:all_150ms]',
+                !columnas && 'min-w-[150px]',
                 activa ? 'border-primary-600 bg-primary-50 shadow-[0_0_0_1px_var(--color-primary-600)]' : 'border-border hover:border-border-dark',
               )}
             >
-              <div className="text-[13px] font-semibold text-text-main">{o.etiqueta}</div>
-              {o.detalle && <div className="text-[12px] text-text-muted mt-[2px]">{o.detalle}</div>}
+              <span
+                aria-hidden
+                className={cn(
+                  'w-[16px] h-[16px] rounded-full border-2 shrink-0 mt-[2px]',
+                  activa ? 'border-primary-600 bg-primary-600 shadow-[inset_0_0_0_3px_white]' : 'border-border-dark',
+                )}
+              />
+              <span className="min-w-0">
+                <span className="block text-[14px] font-semibold text-text-main">{o.etiqueta}</span>
+                {o.detalle && <span className="block text-[12.5px] text-text-muted mt-[3px] leading-[1.4]">{o.detalle}</span>}
+              </span>
             </button>
           );
         })}

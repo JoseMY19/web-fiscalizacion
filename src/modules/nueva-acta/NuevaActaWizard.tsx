@@ -128,7 +128,7 @@ export const NuevaActaWizard: React.FC<Props> = ({ onCancelar, onRegistrado }) =
   const ultimo = paso === PASOS.length - 1;
 
   return (
-    <div className="bg-bg-card rounded-lg border border-border shadow-xs py-[28px] px-[32px] max-w-[920px] animate-aparecer max-sm:px-[16px]">
+    <div className="bg-bg-card rounded-lg border border-border shadow-xs py-[28px] px-[32px] max-w-[1080px] animate-aparecer max-sm:px-[16px]">
       <button
         type="button"
         onClick={onCancelar}

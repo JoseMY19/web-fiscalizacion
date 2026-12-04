@@ -34,6 +34,7 @@ export const PasoDatos: React.FC<Props> = ({ form, onCambio }) => {
       <Seccion titulo="¿Qué hizo el fiscalizador?" descripcion="Es lo que dice el acta en papel.">
         <Opciones<Actuacion>
           valor={form.actuacion || null}
+          columnas={3}
           opciones={ACTUACIONES.map((a) => ({ valor: a.valor, etiqueta: a.titulo, detalle: a.detalle }))}
           onChange={(v) => onCambio({ actuacion: v })}
         />
