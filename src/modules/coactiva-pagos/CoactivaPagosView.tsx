@@ -9,8 +9,12 @@ import { Alert, Button, EmptyState, Input, Modal, Select, Spinner } from '../../
 import { Buscador, EstadoPunto, PageHeader, PanelDetalle, PanelTabla, SegmentedTabs, TABLA } from '../../components/common/PageKit';
 import { PagadoBadge } from '../../components/common/PagadoBadge';
 import { formatearFecha, hoyLocal } from '../../lib/fechas';
+import { useConfirm } from '../../context/ConfirmContext';
+import { AccionCanceladaError, conAvisoDePlazo } from '../../lib/plazoEnCurso';
 import { CheckCircleIcon, FileTextIcon, RefreshCwIcon } from '../../components/icons/Icons';
 
+import { Paginado } from '../../components/common/Paginacion';
+import { EntregarA } from '../../components/common/EntregarA';
 type MotivoFirmeza = CandidatoActoFirme['motivo'];
 type Pestana = 'declarar' | 'derivar';
 
@@ -55,7 +59,10 @@ export const CoactivaPagosView: React.FC = () => {
   const [actionLoading, setActionLoading] = useState(false);
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
-  const candidatos = useLista(CoactivaPagosApi.listarCandidatosActoFirme);
+  const confirm = useConfirm();
+  const [incluirPlazoEnCurso, setIncluirPlazoEnCurso] = useState(false);
+  const cargarCandidatos = useCallback(() => CoactivaPagosApi.listarCandidatosActoFirme(incluirPlazoEnCurso), [incluirPlazoEnCurso]);
+  const candidatos = useLista(cargarCandidatos);
   const pendientesDerivacion = useLista(CoactivaPagosApi.listarPendientesDerivacion);
 
   // Declaratoria de acto firme (ventana)
@@ -67,6 +74,9 @@ export const CoactivaPagosView: React.FC = () => {
   // Constancias y derivación (panel lateral)
   const [actoFirme, setActoFirme] = useState<ActoFirmePendienteDerivacion | null>(null);
   const [fechaDerivacion, setFechaDerivacion] = useState(hoyLocal());
+  // A quién se entrega el expediente en Ejecución coactiva.
+  const [destinatarioCoactiva, setDestinatarioCoactiva] = useState('');
+  const [comentarioCoactiva, setComentarioCoactiva] = useState('');
   const [requiereMedida, setRequiereMedida] = useState(false);
   const [mensajePanel, setMensajePanel] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
@@ -82,13 +92,15 @@ export const CoactivaPagosView: React.FC = () => {
     setActionLoading(true);
     setErrorDeclarar(null);
     try {
-      await CoactivaPagosApi.declararActoFirme(candidato.expedienteId, motivoFirmeza, fechaFirmeza);
+      await conAvisoDePlazo(confirm, (confirmarPlazo) =>
+        CoactivaPagosApi.declararActoFirme(candidato.expedienteId, motivoFirmeza, fechaFirmeza, confirmarPlazo),
+      );
       setMessage({ type: 'success', text: `Expediente ${candidato.numeroExpediente} declarado como ACTO FIRME (${MOTIVO_CORTO[motivoFirmeza]}).` });
       setCandidato(null);
       candidatos.recargar();
       pendientesDerivacion.recargar();
     } catch (err: any) {
-      setErrorDeclarar(err.message || 'Error al declarar acto firme.');
+      if (!(err instanceof AccionCanceladaError)) setErrorDeclarar(err.message || 'Error al declarar acto firme.');
     } finally {
       setActionLoading(false);
     }
@@ -133,9 +145,15 @@ export const CoactivaPagosView: React.FC = () => {
 
   const handleDerivacion = async () => {
     if (!actoFirme) return;
+    if (!destinatarioCoactiva) {
+      setMensajePanel({ type: 'error', text: 'Elige a quién se entrega el expediente en Ejecución coactiva.' });
+      return;
+    }
     setActionLoading(true);
     try {
-      await CoactivaPagosApi.registrarDerivacionCoactiva(actoFirme.expedienteId, fechaDerivacion, requiereMedida);
+      await CoactivaPagosApi.registrarDerivacionCoactiva(actoFirme.expedienteId, fechaDerivacion, requiereMedida, destinatarioCoactiva, comentarioCoactiva);
+      setDestinatarioCoactiva('');
+      setComentarioCoactiva('');
       setMessage({ type: 'success', text: `Derivación del expediente ${actoFirme.numeroExpediente} a la Oficina de Ejecución Coactiva registrada.` });
       setActoFirme(null);
       pendientesDerivacion.recargar();
@@ -210,6 +228,12 @@ export const CoactivaPagosView: React.FC = () => {
               onChange={setPestana}
             />
             <div className="flex items-center gap-[10px] flex-wrap">
+              {pestana === 'declarar' && (
+                <label className="flex items-center gap-[8px] text-[12px] font-semibold text-text-secondary border border-border rounded-[6px] py-[6px] px-[10px] cursor-pointer bg-white">
+                  <input type="checkbox" checked={incluirPlazoEnCurso} onChange={(e) => setIncluirPlazoEnCurso(e.target.checked)} />
+                  Incluir casos con plazo en curso
+                </label>
+              )}
               <Buscador value={busqueda} onChange={setBusqueda} placeholder="Buscar por N° de expediente" />
             </div>
           </>
@@ -235,7 +259,9 @@ export const CoactivaPagosView: React.FC = () => {
             />
           ) : (
             <div className="overflow-x-auto">
-              <table className={TABLA.tabla}>
+              <Paginado items={filasDeclarar}>
+                {(enPagina) => (
+                  <table className={TABLA.tabla}>
                 <thead>
                   <tr className={TABLA.encabezado}>
                     <th className={TABLA.th}>Expediente</th>
@@ -245,7 +271,7 @@ export const CoactivaPagosView: React.FC = () => {
                   </tr>
                 </thead>
                 <tbody>
-                  {filasDeclarar.map((c) => (
+                  {enPagina.map((c) => (
                     <tr key={c.expedienteId} className={TABLA.fila}>
                       <td className={TABLA.td}>
                         <div className="text-[14px] font-bold text-midnight-900">{c.numeroExpediente}</div>
@@ -257,7 +283,7 @@ export const CoactivaPagosView: React.FC = () => {
                       </td>
                       <td className={`${TABLA.td} text-[13px] text-text-secondary`}>{MOTIVO_CORTO[c.motivo]}</td>
                       <td className={`${TABLA.td} text-[13px] text-text-secondary`}>
-                        {c.fechaVencimientoPlazo ? `Venció el ${formatearFecha(c.fechaVencimientoPlazo)}` : '—'}
+                        {c.fechaVencimientoPlazo ? `${c.plazoEnCurso ? 'Plazo en curso: vence el' : 'Venció el'} ${formatearFecha(c.fechaVencimientoPlazo)}` : '—'}
                       </td>
                       <td className={`${TABLA.td} text-right`}>
                         <Button variant="primary" size="sm" onClick={() => abrirDeclaratoria(c)}>
@@ -268,6 +294,8 @@ export const CoactivaPagosView: React.FC = () => {
                   ))}
                 </tbody>
               </table>
+                )}
+              </Paginado>
             </div>
           )
         ) : filasDerivar.length === 0 ? (
@@ -279,7 +307,9 @@ export const CoactivaPagosView: React.FC = () => {
           />
         ) : (
           <div className="overflow-x-auto">
-            <table className={TABLA.tabla}>
+            <Paginado items={filasDerivar}>
+              {(enPagina) => (
+                <table className={TABLA.tabla}>
               <thead>
                 <tr className={TABLA.encabezado}>
                   <th className={TABLA.th}>Expediente</th>
@@ -289,7 +319,7 @@ export const CoactivaPagosView: React.FC = () => {
                 </tr>
               </thead>
               <tbody>
-                {filasDerivar.map((a) => (
+                {enPagina.map((a) => (
                   <tr key={a.expedienteId} className={TABLA.fila}>
                     <td className={TABLA.td}>
                       <div className="text-[14px] font-bold text-midnight-900">{a.numeroExpediente}</div>
@@ -322,6 +352,8 @@ export const CoactivaPagosView: React.FC = () => {
                 ))}
               </tbody>
             </table>
+              )}
+            </Paginado>
           </div>
         )}
       </PanelTabla>
@@ -423,7 +455,8 @@ export const CoactivaPagosView: React.FC = () => {
           <input type="checkbox" className="mt-[3px]" checked={requiereMedida} onChange={(e) => setRequiereMedida(e.target.checked)} />
           Requiere apoyo de fuerza pública / ejecución coactiva de medida complementaria (clausura / descerraje)
         </label>
-        <p className="m-0 text-[13px] font-semibold text-primary-700">{pasoSiguiente}</p>
+        <EntregarA etapa="Ejecución coactiva" destinatarioId={destinatarioCoactiva} comentario={comentarioCoactiva} onDestinatario={setDestinatarioCoactiva} onComentario={setComentarioCoactiva} />
+        <p className="mt-[14px] mb-0 text-[13px] font-semibold text-primary-700">{pasoSiguiente}</p>
       </PanelDetalle>
     </div>
   );

@@ -13,6 +13,7 @@ import { RecursoPanel } from './RecursoPanel';
 import { LABEL_SITUACION, textoPlazoRecurso, varianteSituacion } from './recursosUi';
 import { TarjetaRecurso } from './TarjetaRecurso';
 
+import { Paginado } from '../../components/common/Paginacion';
 type Pestana = keyof BandejaRecursos;
 
 const PESTANAS: { clave: Pestana; titulo: string; ayuda: string; vacio: string }[] = [
@@ -173,9 +174,9 @@ export const RecursosView: React.FC = () => {
           </div>
         ) : (
           <div className="flex flex-col gap-[12px]">
-            {filas.map((f, i) => (
+            <Paginado items={filas}>{(enPagina) => <>{enPagina.map((f, i) => (
               <TarjetaRecurso key={f.expedienteId} recurso={f} indice={i} onVer={() => elegir(f)} />
-            ))}
+            ))}</>}</Paginado>
           </div>
         )}
       </div>

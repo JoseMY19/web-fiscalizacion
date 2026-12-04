@@ -21,6 +21,8 @@ import { UsuariosApi } from '../../api/usuarios';
 import { Alert, Badge, Button, Input, Modal, Spinner, Textarea } from '../../components/common/Common';
 import { useConfirm } from '../../context/ConfirmContext';
 import { DescargosLista } from '../descargos/DescargosLista';
+import { AccionCanceladaError, conAvisoDePlazo } from '../../lib/plazoEnCurso';
+import { EntregarA } from '../../components/common/EntregarA';
 import { CorreccionMaterialSeccion } from '../correcciones/CorreccionMaterial';
 import { CheckIcon, EyeIcon, EyeOffIcon, FileTextIcon, PenToolIcon, ZapIcon } from '../../components/icons/Icons';
 import {
@@ -159,6 +161,9 @@ export const ResolucionPanel: React.FC<Props> = ({ expedienteId, numeroExpedient
   const [fechaFirma, setFechaFirma] = useState('');
   const [numeroResolucion, setNumeroResolucion] = useState('');
   const [fechaNotificacion, setFechaNotificacion] = useState('');
+  // Notificada la resolución empieza el plazo de recursos: hay que decir a quién pasa el expediente.
+  const [destinatarioRecursos, setDestinatarioRecursos] = useState('');
+  const [comentarioRecursos, setComentarioRecursos] = useState('');
   const [decisionSel, setDecisionSel] = useState<Decision | ''>('');
   const [motivoDiscrepancia, setMotivoDiscrepancia] = useState('');
   const [tipoInfraccion, setTipoInfraccion] = useState<TipoInfraccion | ''>('');
@@ -276,7 +281,7 @@ export const ResolucionPanel: React.FC<Props> = ({ expedienteId, numeroExpedient
       setMensaje({ type: 'success', text: exito });
       cerrarEdicion(clave);
     } catch (err: any) {
-      setMensaje({ type: 'error', text: err.message || 'No se pudo completar la acción.' });
+      if (!(err instanceof AccionCanceladaError)) setMensaje({ type: 'error', text: err.message || 'No se pudo completar la acción.' });
     } finally {
       await recargar(resincronizar);
       setAccionEnCurso(null);
@@ -459,7 +464,11 @@ export const ResolucionPanel: React.FC<Props> = ({ expedienteId, numeroExpedient
       confirmLabel: 'Registrar envío',
     });
     if (!ok) return;
-    await ejecutar('enviar', () => ResolucionesApi.enviarAFirma(expedienteId, fechaEnvio), 'Envío a firma registrado.');
+    await ejecutar(
+      'enviar',
+      () => conAvisoDePlazo(confirm, (confirmarPlazo) => ResolucionesApi.enviarAFirma(expedienteId, fechaEnvio, confirmarPlazo)),
+      'Envío a firma registrado.',
+    );
   };
 
   const retirarDeFirma = async () => {
@@ -500,7 +509,8 @@ export const ResolucionPanel: React.FC<Props> = ({ expedienteId, numeroExpedient
       confirmLabel: 'Registrar notificación',
     });
     if (!ok) return;
-    await ejecutar('notificar', () => ResolucionesApi.notificar(expedienteId, fechaNotificacion), 'Notificación registrada.');
+    if (!destinatarioRecursos) return error('Elige a quién se entrega el expediente para Recursos.');
+    await ejecutar('notificar', () => ResolucionesApi.notificar(expedienteId, fechaNotificacion, destinatarioRecursos, comentarioRecursos), 'Notificación registrada.');
   };
 
   const descargarIfi = () =>
@@ -927,7 +937,7 @@ export const ResolucionPanel: React.FC<Props> = ({ expedienteId, numeroExpedient
   }
 
   // Enviar a firma
-  const puedeEnviar = editable && plazos.esperaDescargoVencida && faltantesParaFirma.length === 0;
+  const puedeEnviar = editable && faltantesParaFirma.length === 0;
   pasos.push({
     clave: 'enviar',
     titulo: 'Enviar a firma',
@@ -941,15 +951,15 @@ export const ResolucionPanel: React.FC<Props> = ({ expedienteId, numeroExpedient
           En firma hace {plazos.diasEnFirma ?? 0} día{plazos.diasEnFirma === 1 ? '' : 's'}
         </Badge>
       </span>
-    ) : !plazos.esperaDescargoVencida ? (
-      <span className="text-[#b45309]">
-        Bloqueado: corre el plazo de 5 días hábiles para el descargo contra el IFI (IFI notificado el{' '}
-        {fechaCorta(d.ifi?.fechaNotificacion)}; vence el {fechaCorta(plazos.finEsperaDescargoIfi)}
-        {plazos.diasHabilesEsperaRestantes ? ` — faltan ${plazos.diasHabilesEsperaRestantes} días hábiles` : ' — hoy es el último día'}). Se
-        podrá enviar desde el {fechaCorta(plazos.puedeEnviarAFirmaDesde)}. Mientras tanto se puede seguir redactando.
-      </span>
     ) : faltantesParaFirma.length > 0 ? (
       <Muted>Antes de enviar falta: {faltantesParaFirma.join('; ')}.</Muted>
+    ) : !plazos.esperaDescargoVencida ? (
+      <span className="text-[#b45309]">
+        Aviso: corre el plazo de 5 días hábiles para el descargo contra el IFI (IFI notificado el{' '}
+        {fechaCorta(d.ifi?.fechaNotificacion)}; vence el {fechaCorta(plazos.finEsperaDescargoIfi)}
+        {plazos.diasHabilesEsperaRestantes ? ` — faltan ${plazos.diasHabilesEsperaRestantes} días hábiles` : ' — hoy es el último día'}). Lo recomendable es
+        enviarla desde el {fechaCorta(plazos.puedeEnviarAFirmaDesde)}; si la envías antes, se te pedirá confirmar y quedará registrado a tu nombre.
+      </span>
     ) : (
       <Muted>Registra la fecha real en que le entregaste el documento al Subgerente. Desde ahí el contenido queda bloqueado.</Muted>
     ),
@@ -960,7 +970,7 @@ export const ResolucionPanel: React.FC<Props> = ({ expedienteId, numeroExpedient
             type="date"
             label="Fecha de entrega al Subgerente"
             value={fechaEnvio}
-            min={soloFechaIso(plazos.puedeEnviarAFirmaDesde)}
+            min={plazos.esperaDescargoVencida ? soloFechaIso(plazos.puedeEnviarAFirmaDesde) : undefined}
             max={hoy}
             onChange={(e) => setFechaEnvio(e.target.value)}
           />
@@ -1048,6 +1058,7 @@ export const ResolucionPanel: React.FC<Props> = ({ expedienteId, numeroExpedient
       ),
     contenido:
       r?.estado === 'EMITIDA' ? (
+        <div>
         <div className="flex gap-[12px] items-end flex-wrap">
           <div className="w-[220px]">
             <Input
@@ -1062,6 +1073,8 @@ export const ResolucionPanel: React.FC<Props> = ({ expedienteId, numeroExpedient
           <Button size="sm" variant="success" loading={accionEnCurso === 'notificar'} onClick={notificar} className="mb-[14px]!">
             Registrar notificación
           </Button>
+        </div>
+        <EntregarA etapa="Recursos" destinatarioId={destinatarioRecursos} comentario={comentarioRecursos} onDestinatario={setDestinatarioRecursos} onComentario={setComentarioRecursos} />
         </div>
       ) : undefined,
   });

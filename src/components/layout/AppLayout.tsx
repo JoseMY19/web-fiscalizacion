@@ -51,7 +51,8 @@ export type NavModule =
   | 'mapa'
   | 'configuracion'
   | 'usuarios'
-  | 'perfil';
+  | 'perfil'
+  | 'seguimiento';
 
 interface AppLayoutProps {
   currentModule: NavModule;
@@ -109,6 +110,7 @@ const navItems: NavItemConDef[] = [
   { id: 'usuarios', label: 'Usuarios y Roles', icon: <ShieldAlertIcon size={18} /> },
   // No va en el menú (ningún grupo lo incluye): se abre desde la tarjeta del usuario. Aquí solo da el nombre a la miga de pan.
   { id: 'perfil', label: 'Mi perfil', icon: <ShieldAlertIcon size={18} /> },
+  { id: 'seguimiento', label: 'Seguimiento de expedientes', icon: <ClockIcon size={18} /> },
 ];
 
 /**
@@ -117,7 +119,7 @@ const navItems: NavItemConDef[] = [
  * no se muestra. El primero ("Inicio") va sin título.
  */
 const GRUPOS_NAV: { id: string; titulo: string | null; modulos: NavModule[] }[] = [
-  { id: 'inicio', titulo: null, modulos: ['metricas', 'dashboard', 'alertas', 'busqueda'] },
+  { id: 'inicio', titulo: null, modulos: ['metricas', 'dashboard', 'alertas', 'seguimiento', 'busqueda'] },
   { id: 'procedimiento', titulo: 'Procedimiento sancionador', modulos: ['expedientes', 'notificaciones', 'ifi', 'resoluciones', 'recursos'] },
   { id: 'cobranza', titulo: 'Cobranza', modulos: ['coactiva-pagos', 'coactiva', 'pagos'] },
   { id: 'incidentes', titulo: 'Incidentes y plazos', modulos: ['levantamientos', 'cautelares', 'caducidad', 'prescripcion'] },
@@ -136,11 +138,13 @@ function leerGruposCerrados(): string[] {
   }
 }
 
-const MODULOS_SIN_PERMISO = new Set<NavModule>(['metricas', 'dashboard', 'alertas', 'busqueda', 'perfil']);
+const MODULOS_SIN_PERMISO = new Set<NavModule>(['metricas', 'dashboard', 'alertas', 'busqueda', 'perfil', 'seguimiento']);
 
 /** Si el usuario puede entrar a ese módulo (menú y rutas usan la misma regla). */
 export function puedeVerModulo(modulo: NavModule, permisos: PermisosUsuario | undefined): boolean {
   // Búsqueda: visible para todos mientras el backend no tenga estos módulos en los permisos por rol.
+  // El seguimiento muestra todos los expedientes: lo ve quien puede ver Validación de Expedientes (la base de todo expediente).
+  if (modulo === 'seguimiento') return puedeVerModuloPermisos('expedientes', permisos);
   return MODULOS_SIN_PERMISO.has(modulo) || puedeVerModuloPermisos(modulo, permisos);
 }
 

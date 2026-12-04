@@ -13,6 +13,7 @@ import { ContrasenaTemporalModal } from './ContrasenaTemporalModal';
 import { AuditoriaUsuarioPanel } from './AuditoriaUsuarioPanel';
 import { OpcionMenu } from './MenuAcciones';
 import { haceCuanto, fechaHora, iniciales } from './usuariosUi';
+import { Avatar } from '../../components/common/Avatar';
 
 const POR_PAGINA = 10;
 type Estado = 'todos' | 'activos' | 'inactivos';
@@ -246,14 +247,13 @@ export const UsuariosView: React.FC<Props> = ({ roles, onCambio }) => {
                 <tr key={u.id} className={cn(TABLA.fila, !u.activo && 'text-text-muted')}>
                   <td className={TABLA.td}>
                     <div className="flex items-center gap-[12px]">
-                      <div
-                        className={cn(
-                          'w-[36px] h-[36px] rounded-full flex items-center justify-center text-[12px] font-bold shrink-0',
-                          u.activo ? 'bg-primary-50 text-primary-700' : 'bg-bg-hover text-text-light',
-                        )}
-                      >
-                        {iniciales(u.nombres)}
-                      </div>
+                      <Avatar
+                        nombre={u.nombres}
+                        iniciales={iniciales(u.nombres)}
+                        cargarFoto={u.tieneFoto ? () => UsuariosApi.fotoUrl(u.id) : undefined}
+                        clave={u.id}
+                        className={cn('w-[36px] h-[36px] text-[12px]', u.activo ? 'bg-primary-50 text-primary-700' : 'bg-bg-hover text-text-light')}
+                      />
                       <div className="min-w-0">
                         <div className={cn('font-semibold truncate', u.activo ? 'text-text-main' : 'text-text-muted')}>
                           {u.nombres}
