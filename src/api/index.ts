@@ -657,10 +657,10 @@ export const ResolucionesApi = {
       method: 'PATCH',
       body: JSON.stringify({ fechaFirma, ...(numeroResolucion ? { numeroResolucion } : {}) }),
     }),
-  notificar: (expedienteId: string, fechaNotificacion: string) =>
+  notificar: (expedienteId: string, fechaNotificacion: string, destinatarioId: string, comentario?: string) =>
     apiClient<{ ok: true }>(`/resoluciones/${expedienteId}/notificar`, {
       method: 'PATCH',
-      body: JSON.stringify({ fechaNotificacion }),
+      body: JSON.stringify({ fechaNotificacion, destinatarioId, comentario: comentario?.trim() || undefined }),
     }),
 };
 
@@ -835,10 +835,10 @@ export const CoactivaPagosApi = {
     apiClient<{ ok: true }>(`/actos-firmes/${expedienteId}/constancia-multa`, { method: 'POST' }),
   emitirConstanciaMedida: (expedienteId: string) =>
     apiClient<{ ok: true }>(`/actos-firmes/${expedienteId}/constancia-medida-complementaria`, { method: 'POST' }),
-  registrarDerivacionCoactiva: (expedienteId: string, fechaDerivacionCoactiva: string, requiereMedidaComplementaria: boolean) =>
+  registrarDerivacionCoactiva: (expedienteId: string, fechaDerivacionCoactiva: string, requiereMedidaComplementaria: boolean, destinatarioId: string, comentario?: string) =>
     apiClient<{ ok: true }>(`/actos-firmes/${expedienteId}/derivacion-coactiva`, {
       method: 'PATCH',
-      body: JSON.stringify({ fechaDerivacionCoactiva, requiereMedidaComplementaria }),
+      body: JSON.stringify({ fechaDerivacionCoactiva, requiereMedidaComplementaria, destinatarioId, comentario: comentario?.trim() || undefined }),
     }),
 };
 

@@ -22,6 +22,7 @@ import { Alert, Badge, Button, Input, Modal, Spinner, Textarea } from '../../com
 import { useConfirm } from '../../context/ConfirmContext';
 import { DescargosLista } from '../descargos/DescargosLista';
 import { AccionCanceladaError, conAvisoDePlazo } from '../../lib/plazoEnCurso';
+import { EntregarA } from '../../components/common/EntregarA';
 import { CorreccionMaterialSeccion } from '../correcciones/CorreccionMaterial';
 import { CheckIcon, EyeIcon, EyeOffIcon, FileTextIcon, PenToolIcon, ZapIcon } from '../../components/icons/Icons';
 import {
@@ -160,6 +161,9 @@ export const ResolucionPanel: React.FC<Props> = ({ expedienteId, numeroExpedient
   const [fechaFirma, setFechaFirma] = useState('');
   const [numeroResolucion, setNumeroResolucion] = useState('');
   const [fechaNotificacion, setFechaNotificacion] = useState('');
+  // Notificada la resolución empieza el plazo de recursos: hay que decir a quién pasa el expediente.
+  const [destinatarioRecursos, setDestinatarioRecursos] = useState('');
+  const [comentarioRecursos, setComentarioRecursos] = useState('');
   const [decisionSel, setDecisionSel] = useState<Decision | ''>('');
   const [motivoDiscrepancia, setMotivoDiscrepancia] = useState('');
   const [tipoInfraccion, setTipoInfraccion] = useState<TipoInfraccion | ''>('');
@@ -505,7 +509,8 @@ export const ResolucionPanel: React.FC<Props> = ({ expedienteId, numeroExpedient
       confirmLabel: 'Registrar notificación',
     });
     if (!ok) return;
-    await ejecutar('notificar', () => ResolucionesApi.notificar(expedienteId, fechaNotificacion), 'Notificación registrada.');
+    if (!destinatarioRecursos) return error('Elige a quién se entrega el expediente para Recursos.');
+    await ejecutar('notificar', () => ResolucionesApi.notificar(expedienteId, fechaNotificacion, destinatarioRecursos, comentarioRecursos), 'Notificación registrada.');
   };
 
   const descargarIfi = () =>
@@ -1053,6 +1058,7 @@ export const ResolucionPanel: React.FC<Props> = ({ expedienteId, numeroExpedient
       ),
     contenido:
       r?.estado === 'EMITIDA' ? (
+        <div>
         <div className="flex gap-[12px] items-end flex-wrap">
           <div className="w-[220px]">
             <Input
@@ -1067,6 +1073,8 @@ export const ResolucionPanel: React.FC<Props> = ({ expedienteId, numeroExpedient
           <Button size="sm" variant="success" loading={accionEnCurso === 'notificar'} onClick={notificar} className="mb-[14px]!">
             Registrar notificación
           </Button>
+        </div>
+        <EntregarA modulo="recursos" etapa="Recursos" destinatarioId={destinatarioRecursos} comentario={comentarioRecursos} onDestinatario={setDestinatarioRecursos} onComentario={setComentarioRecursos} />
         </div>
       ) : undefined,
   });
