@@ -192,6 +192,7 @@ export function erroresAdministrado(f: FormNuevaActa): string[] {
   if (f.identificado) {
     if (vacio(f.numeroDocumento)) e.push('Escribe el DNI o RUC del administrado.');
     if (vacio(f.nombresRazonSocial)) e.push('Escribe el nombre o la razón social del administrado.');
+    if (vacio(f.domicilio)) e.push('Escribe el domicilio del administrado (ahí se notifican el IFI y la resolución).');
   } else {
     if (f.motivoNoIdentificado === 'OTRO' && f.motivoNoIdentificadoDetalle.trim().length < 10) e.push('Explica el motivo (mínimo 10 caracteres).');
   }

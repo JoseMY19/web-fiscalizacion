@@ -23,6 +23,7 @@ export const PasoResumen: React.FC<{ form: FormNuevaActa }> = ({ form }) => {
           <Fila etiqueta="Lugar" valor={form.direccion} />
           <Fila etiqueta="Fiscalizador" valor={`${form.fiscalizadorNombres} (DNI ${form.fiscalizadorDni})`} />
           <Fila etiqueta="Administrado" valor={form.identificado ? `${form.nombresRazonSocial} (${form.tipoDocumento} ${form.numeroDocumento})` : 'No se identificó'} />
+          {form.identificado && <Fila etiqueta="Domicilio" valor={form.domicilio} />}
           <Fila etiqueta="Infracciones" valor={form.cuis.length ? form.cuis.map((c) => c.item.codigo).join(', ') : null} />
           {tieneExhortacion(form) && <Fila etiqueta="Acta de exhortación" valor={form.exhNumero} />}
           {tieneFiscalizacion(form) && <Fila etiqueta="Acta de fiscalización" valor={form.fisNumero} />}

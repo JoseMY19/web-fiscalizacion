@@ -37,7 +37,18 @@ export const PasoAdministrado: React.FC<Props> = ({ form, onCambio }) => (
             onChange={(e) => onCambio({ nombresRazonSocial: e.target.value })}
           />
           <Columnas>
-            <Input label="Domicilio" value={form.domicilio} onChange={(e) => onCambio({ domicilio: e.target.value })} />
+            <div>
+              <Input label="Domicilio *" value={form.domicilio} onChange={(e) => onCambio({ domicilio: e.target.value })} />
+              {form.direccion.trim() && form.domicilio.trim() !== form.direccion.trim() && (
+                <button
+                  type="button"
+                  onClick={() => onCambio({ domicilio: form.direccion.trim() })}
+                  className="mt-[4px] bg-transparent border-0 p-0 text-[11.5px] font-semibold text-blue-800 hover:underline cursor-pointer"
+                >
+                  Usar la dirección de la intervención
+                </button>
+              )}
+            </div>
             <Input label="Distrito" value={form.distrito} onChange={(e) => onCambio({ distrito: e.target.value })} />
           </Columnas>
           <Columnas>

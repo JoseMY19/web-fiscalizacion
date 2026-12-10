@@ -197,6 +197,12 @@ export const ExpedienteDetallePanel: React.FC<Props> = ({ abierto, onClose, inte
             )}
             {expedienteId && (
               <div className="mt-[22px]">
+                <div className="flex items-center justify-between gap-[12px] flex-wrap mb-[12px] py-[10px] px-[14px] rounded-md bg-bg-subtle border border-border-subtle">
+                  <span className="text-[12.5px] text-text-secondary">
+                    ¿Falta el domicilio o hay un dato errado del administrado o la infracción? Corrígelo aquí.
+                  </span>
+                  <BotonCorregirDato expedienteId={expedienteId} variante="secondary" onCorregido={alCorregir} />
+                </div>
                 <Subtitulo>Correcciones de error material</Subtitulo>
                 <HistorialCorreccionesExpediente expedienteId={expedienteId} />
               </div>
