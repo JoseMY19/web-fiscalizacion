@@ -69,6 +69,12 @@ export const PasoAdministrado: React.FC<Props> = ({ form, onCambio }) => (
         </div>
         <Input label="Distrito" value={form.distrito} onChange={(e) => onCambio({ distrito: e.target.value })} />
       </Columnas>
+      <Input
+        label="Domicilio según DNI (PIDE) (opcional)"
+        value={form.domicilioDni}
+        onChange={(e) => onCambio({ domicilioDni: e.target.value })}
+        helperText="Segundo domicilio de notificación: el que figura en su DNI. PIDE está bloqueado, por eso se escribe a mano."
+      />
       <Columnas>
         <Input label="Giro o actividad" placeholder="Ej. Taller mecánico, botica" value={form.giroUso} onChange={(e) => onCambio({ giroUso: e.target.value })} />
         <Input label="N° de licencia de funcionamiento (opcional)" value={form.numeroLicencia} onChange={(e) => onCambio({ numeroLicencia: e.target.value })} />

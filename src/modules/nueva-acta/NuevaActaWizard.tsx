@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import { Alert, Button, Modal, Textarea } from '../../components/common/Common';
 import { VisorDocumento } from '../../components/common/VisorDocumento';
 import { useConfirm } from '../../context/ConfirmContext';
@@ -25,6 +25,7 @@ import {
   erroresInfraccion,
   fotosEsperadas,
   fotosFaltantes,
+  documentosDelFormulario,
   formInicial,
   FormNuevaActa,
 } from './tipos';
@@ -78,12 +79,26 @@ export const NuevaActaWizard: React.FC<Props> = ({ onCancelar, onRegistrado, mod
   // Al corregir un acta hay que decir por qué (queda en la constancia, como en toda corrección de dato).
   const [motivoCambio, setMotivoCambio] = useState('');
   const [documento, setDocumento] = useState<{ titulo: string; tipo: TipoActaDocumento; medida?: string } | null>(null);
+  // Cómo quedaría un documento con lo escrito hasta ahora (antes de guardar). `version` fuerza a pedirlo de nuevo.
+  const [previa, setPrevia] = useState<{ titulo: string; tipo: TipoActaDocumento; medida?: string } | null>(null);
   // El id se genera una sola vez: si el guardado se repite, el servidor lo reconoce y no duplica el acta.
   const idRef = useRef(intervencionId ?? generarUuid());
   const creadaRef = useRef(false);
   const fotosSubidasRef = useRef<Set<string>>(new Set());
 
   const cambiar = (p: Partial<FormNuevaActa>) => setForm((f) => ({ ...f, ...p }));
+
+  // La vista previa se arma con lo que haya en el formulario al abrirla (no cambia mientras está abierta).
+  const formRef = useRef(form);
+  formRef.current = form;
+  const cargarPrevia = useCallback(
+    () => DigitalizacionApi.vistaPrevia(previa!.tipo, armarPayload(formRef.current, idRef.current), 'pdf', previa!.medida),
+    [previa],
+  );
+  const cargarPreviaWord = useCallback(
+    () => DigitalizacionApi.vistaPrevia(previa!.tipo, armarPayload(formRef.current, idRef.current), '1', previa!.medida),
+    [previa],
+  );
   const clave = pasos[paso].clave;
 
   const validarClave = (c: ClavePaso): string[] => {
@@ -135,6 +150,12 @@ export const NuevaActaWizard: React.FC<Props> = ({ onCancelar, onRegistrado, mod
     }
   };
 
+  /** Quita las fotos guardadas que se marcaron para quitar (solo al editar). */
+  const quitarFotos = async () => {
+    for (const id of form.fotosQuitadas) await DigitalizacionApi.quitarFoto(idRef.current, id);
+    if (form.fotosQuitadas.length > 0) cambiar({ fotosGuardadas: form.fotosGuardadas.filter((f) => !form.fotosQuitadas.includes(f.id)), fotosQuitadas: [] });
+  };
+
   const registrar = async () => {
     for (let i = 0; i < pasos.length; i++) {
       const e = validarClave(pasos[i].clave);
@@ -169,7 +190,10 @@ export const NuevaActaWizard: React.FC<Props> = ({ onCancelar, onRegistrado, mod
           const r = await DigitalizacionApi.editar(idRef.current, { ...armarPayload(form, idRef.current), motivoCambio: motivoCambio.trim() });
           creadaRef.current = true;
           setProgreso(null);
-          if (!limitado) await subirFotos();
+          if (!limitado) {
+            await quitarFotos();
+            await subirFotos();
+          }
           onRegistrado(r.cambios.length === 0 ? 'No había cambios que guardar.' : `Cambios guardados (${r.cambios.length}): quedó constancia de lo que se corrigió.`);
           return;
         }
@@ -199,11 +223,7 @@ export const NuevaActaWizard: React.FC<Props> = ({ onCancelar, onRegistrado, mod
 
   // ─── Pantalla final: acta registrada ────────────────────────────────────
   if (registrada) {
-    const documentos: { titulo: string; tipo: TipoActaDocumento; medida?: string }[] = [];
-    if (form.actuacion === 'EXHORTACION') documentos.push({ titulo: 'Acta de exhortación', tipo: 'EXHORTACION' });
-    if (form.actuacion === 'CONSTATACION' || form.actuacion === 'INICIA_PAS') documentos.push({ titulo: 'Acta de fiscalización', tipo: 'FISCALIZACION' });
-    if (form.actuacion === 'INICIA_PAS') documentos.push({ titulo: 'Notificación de cargo', tipo: 'NOTIFICACION_CARGO' });
-    form.medidas.forEach((m) => documentos.push({ titulo: `Acta de medida provisional ${m.numero}`, tipo: 'MEDIDA_PROVISIONAL', medida: m.numero }));
+    const documentos = documentosDelFormulario(form);
     return (
       <div className="bg-bg-card rounded-lg border border-border shadow-xs py-[32px] px-[32px] max-w-[760px] animate-aparecer">
         <Alert type="success">{registrada}</Alert>
@@ -321,6 +341,19 @@ export const NuevaActaWizard: React.FC<Props> = ({ onCancelar, onRegistrado, mod
         {clave === 'actas' && <PasoActas form={form} onCambio={cambiar} />}
         {clave === 'fotos' && <PasoFotos form={form} onCambio={cambiar} />}
         {clave === 'revision' && <PasoResumen form={form} />}
+        {clave === 'revision' && !limitado && (
+          <div className="mb-[16px] p-[14px] rounded-md border border-border bg-bg-subtle">
+            <div className="text-[13px] font-bold text-text-main mb-[4px]">Así quedarían los documentos</div>
+            <p className="text-[12.5px] text-text-muted mt-0 mb-[10px]">El sistema los arma con lo que copiaste. Revísalos antes de guardar.</p>
+            <div className="flex gap-[8px] flex-wrap">
+              {documentosDelFormulario(form).map((d) => (
+                <Button key={d.titulo} size="sm" variant="outline" onClick={() => setPrevia(d)}>
+                  Ver {d.titulo.toLowerCase()}
+                </Button>
+              ))}
+            </div>
+          </div>
+        )}
         {clave === 'revision' && editando && (
           <Textarea
             label="¿Por qué se corrige? *"
@@ -329,6 +362,19 @@ export const NuevaActaWizard: React.FC<Props> = ({ onCancelar, onRegistrado, mod
             onChange={(e) => setMotivoCambio(e.target.value)}
             placeholder="Ej. Error al transcribir el nombre del administrado"
           />
+        )}
+
+        {previa && (
+          <Modal isOpen onClose={() => setPrevia(null)} title={`${previa.titulo} (vista previa)`} maxWidth="900px">
+            <div className="h-[70vh]">
+              <VisorDocumento
+                titulo={previa.titulo}
+                cargarPdf={cargarPrevia}
+                cargarWord={previa.tipo === 'NOTIFICACION_CARGO' ? undefined : cargarPreviaWord}
+                onCerrar={() => setPrevia(null)}
+              />
+            </div>
+          </Modal>
         )}
 
         <div className="flex justify-between items-center gap-[10px] pt-[20px] mt-[8px] border-t border-border flex-wrap">

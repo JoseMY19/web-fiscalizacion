@@ -1,4 +1,5 @@
-import { apiClient } from './client';
+import { apiClient, BASE_URL, getToken } from './client';
+import { VistaNoDisponibleError } from './vistaPreviaDocumentos';
 
 export type OrigenActa = 'DENUNCIA' | 'INOPINADA' | 'ORDEN_SUPERIOR' | 'DOC_EXTERNO' | 'OTROS';
 export type BaseCalculo = 'UIT_FIJO' | 'VALOR_OBRA' | 'POR_VOLUMEN' | 'OTROS';
@@ -98,6 +99,39 @@ export const DigitalizacionApi = {
     apiClient<{ ok: true }>(`/digitalizacion/actas/${id}/anular`, { method: 'POST', body: JSON.stringify({ motivo, reemplazadaPor: reemplazadaPor?.trim() || undefined }) }),
 
   listarAnuladas: () => apiClient<ActaAnulada[]>('/digitalizacion/anuladas'),
+
+  /** Quita una foto ya guardada del acta (mientras el expediente sigue en validación). */
+  quitarFoto: (intervencionId: string, fotoId: string) => apiClient<{ ok: true }>(`/digitalizacion/actas/${intervencionId}/fotos/${fotoId}`, { method: 'DELETE' }),
+
+  /** Foto ya guardada, lista para mostrar en un <img>. null si no se puede traer. */
+  fotoGuardadaUrl: async (fotoId: string): Promise<string | null> => {
+    const token = getToken();
+    try {
+      const res = await fetch(`${BASE_URL}/intervenciones/fotos/${fotoId}/archivo`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+      return res.ok ? URL.createObjectURL(await res.blob()) : null;
+    } catch {
+      return null;
+    }
+  },
+
+  /**
+   * Cómo quedaría el documento (acta o notificación de cargo) con lo que ya se escribió, ANTES de guardar. `vista` = 'pdf'
+   * lo entrega listo para ver; '1' entrega el Word/Excel tal cual.
+   */
+  vistaPrevia: async (tipo: 'EXHORTACION' | 'FISCALIZACION' | 'MEDIDA_PROVISIONAL' | 'NOTIFICACION_CARGO', payload: ActaDigitalizadaPayload, vista: 'pdf' | '1', medida?: string): Promise<Blob> => {
+    const token = getToken();
+    const res = await fetch(`${BASE_URL}/digitalizacion/vista-previa/${tipo}?vista=${vista}${medida ? `&medida=${encodeURIComponent(medida)}` : ''}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) {
+      const cuerpo = await res.json().catch(() => null);
+      const mensaje = Array.isArray(cuerpo?.message) ? cuerpo.message.join(', ') : cuerpo?.message || 'No se pudo armar la vista previa.';
+      throw res.status === 503 ? new VistaNoDisponibleError(mensaje) : new Error(mensaje);
+    }
+    return res.blob();
+  },
 
   subirFoto: (intervencionId: string, actaTipo: TipoFotoActa, archivo: File) => {
     const fd = new FormData();

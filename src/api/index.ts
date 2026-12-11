@@ -968,6 +968,8 @@ export interface BundleIntervencion {
     distrito?: string;
     giroUso?: string;
     numeroLicenciaFuncionamiento?: string;
+    /** Segundo domicilio de notificación: el del DNI (PIDE). */
+    domicilioDni?: string;
   };
   cuis: {
     cuisCodigoId: string;

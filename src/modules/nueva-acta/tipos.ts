@@ -72,6 +72,8 @@ export interface FormNuevaActa {
   distrito: string;
   giroUso: string;
   numeroLicencia: string;
+  /** Segundo domicilio de notificación: el que figura en su DNI (PIDE está bloqueado, lo escribe la oficina). */
+  domicilioDni: string;
   // 3. Infracción
   cuis: CuisElegido[];
   // 4. Actas
@@ -108,8 +110,10 @@ export interface FormNuevaActa {
   adicionales: { tipo: 'RETENCION_VEHICULO' | 'DECOMISO'; numero: string; detalle: string }[];
   // 5. Fotos
   fotos: Partial<Record<TipoFotoActa, File[]>>;
-  /** Al editar: cuántas fotos de cada acta ya están guardadas. */
-  fotosGuardadas: Partial<Record<TipoFotoActa, number>>;
+  /** Al editar: las fotos que ya están guardadas. */
+  fotosGuardadas: { id: string; tipo: TipoFotoActa }[];
+  /** Al editar: ids de fotos guardadas que se van a quitar al guardar. */
+  fotosQuitadas: string[];
 }
 
 export function formInicial(): FormNuevaActa {
@@ -131,6 +135,7 @@ export function formInicial(): FormNuevaActa {
     distrito: '',
     giroUso: '',
     numeroLicencia: '',
+    domicilioDni: '',
     cuis: [],
     exhNumero: '',
     exhPresunta: '',
@@ -161,7 +166,8 @@ export function formInicial(): FormNuevaActa {
     valorizaciones: [],
     adicionales: [],
     fotos: {},
-    fotosGuardadas: {},
+    fotosGuardadas: [],
+    fotosQuitadas: [],
   };
 }
 
@@ -257,10 +263,25 @@ export function erroresActas(f: FormNuevaActa): string[] {
   return e;
 }
 
+/** Fotos ya guardadas de un acta que no se han marcado para quitar. */
+export function guardadasDe(f: FormNuevaActa, tipo: TipoFotoActa): { id: string; tipo: TipoFotoActa }[] {
+  return f.fotosGuardadas.filter((x) => x.tipo === tipo && !f.fotosQuitadas.includes(x.id));
+}
+
+/** Documentos que el sistema arma a partir de lo escrito (acta, notificación de cargo, medidas). */
+export function documentosDelFormulario(f: FormNuevaActa): { titulo: string; tipo: 'EXHORTACION' | 'FISCALIZACION' | 'MEDIDA_PROVISIONAL' | 'NOTIFICACION_CARGO'; medida?: string }[] {
+  const lista: { titulo: string; tipo: 'EXHORTACION' | 'FISCALIZACION' | 'MEDIDA_PROVISIONAL' | 'NOTIFICACION_CARGO'; medida?: string }[] = [];
+  if (f.actuacion === 'EXHORTACION') lista.push({ titulo: 'Acta de exhortación', tipo: 'EXHORTACION' });
+  if (f.actuacion === 'CONSTATACION' || f.actuacion === 'INICIA_PAS') lista.push({ titulo: 'Acta de fiscalización', tipo: 'FISCALIZACION' });
+  if (f.actuacion === 'INICIA_PAS') lista.push({ titulo: 'Notificación de cargo', tipo: 'NOTIFICACION_CARGO' });
+  f.medidas.forEach((m) => lista.push({ titulo: `Acta de medida provisional ${m.numero}`, tipo: 'MEDIDA_PROVISIONAL', medida: m.numero }));
+  return lista;
+}
+
 /** Fotos principales que faltan (no bloquea: se avisa y la persona decide). */
 export function fotosFaltantes(f: FormNuevaActa): string[] {
   return fotosEsperadas(f)
-    .filter((x) => x.principal && (f.fotos[x.tipo]?.length ?? 0) + (f.fotosGuardadas[x.tipo] ?? 0) === 0)
+    .filter((x) => x.principal && (f.fotos[x.tipo]?.length ?? 0) + guardadasDe(f, x.tipo).length === 0)
     .map((x) => x.etiqueta);
 }
 
@@ -294,6 +315,7 @@ export function armarPayload(f: FormNuevaActa, id: string): ActaDigitalizadaPayl
       distrito: opt(f.distrito),
       giroUso: opt(f.giroUso),
       numeroLicenciaFuncionamiento: opt(f.numeroLicencia),
+      domicilioDni: opt(f.domicilioDni),
     },
     cuis: f.cuis.map((c) => ({ cuisCodigoId: c.item.id, cuisEscalaMontoId: c.escalaId || undefined })),
     testigos: f.testigos.map((t, i) => ({ orden: (i + 1) as 1 | 2, nombre: t.nombre.trim(), documento: t.documento.trim() })),
@@ -405,6 +427,7 @@ export function formDesdeBundle(b: BundleIntervencion, catalogo: CuisCatalogoIte
     f.distrito = texto(ad.distrito);
     f.giroUso = texto(ad.giroUso);
     f.numeroLicencia = texto(ad.numeroLicenciaFuncionamiento);
+    f.domicilioDni = texto(ad.domicilioDni);
   }
 
   f.cuis = b.cuis
@@ -458,10 +481,6 @@ export function formDesdeBundle(b: BundleIntervencion, catalogo: CuisCatalogoIte
   f.valorizaciones = b.actasValorizacionObra.map((v) => ({ numero: v.numeroCorrelativo, estadoObra: texto(v.estadoObra) }));
   f.adicionales = b.actasAdicionales.map((a) => ({ tipo: a.tipo, numero: a.numeroCorrelativo, detalle: texto(a.detalle) }));
 
-  for (const foto of b.fotos ?? []) {
-    if (!foto.actaTipo) continue;
-    const t = foto.actaTipo as TipoFotoActa;
-    f.fotosGuardadas[t] = (f.fotosGuardadas[t] ?? 0) + 1;
-  }
+  f.fotosGuardadas = (b.fotos ?? []).filter((foto) => !!foto.actaTipo).map((foto) => ({ id: foto.id, tipo: foto.actaTipo as TipoFotoActa }));
   return f;
 }
