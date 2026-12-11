@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Alert, Badge, Button, Modal, Spinner } from '../../components/common/Common';
 import { EntregarA } from '../../components/common/EntregarA';
 import { DestinatariosDerivacion, EventoLinea, LineaTiempo, TrazabilidadApi } from '../../api/trazabilidad';
+import { useAuth } from '../../context/AuthContext';
 import { formatearFechaHora } from '../../lib/fechas';
 import { cn } from '../../lib/cn';
 
@@ -12,7 +13,7 @@ const esAdelanto = (e: EventoLinea) => e.tipo === 'PLAZO_ADELANTADO';
 const Evento: React.FC<{ e: EventoLinea; ultimo: boolean }> = ({ e, ultimo }) => (
   <li className="relative pl-[26px] pb-[16px]">
     {!ultimo && <span aria-hidden className="absolute left-[5px] top-[14px] bottom-0 w-[2px] bg-border" />}
-    <span aria-hidden className={cn('absolute left-0 top-[4px] w-[12px] h-[12px] rounded-full border-2 bg-white', esAdelanto(e) ? 'border-warning' : e.tipo === 'DERIVADO' ? 'border-blue-600' : 'border-primary-600')} />
+    <span aria-hidden className={cn('absolute left-0 top-[4px] w-[12px] h-[12px] rounded-full border-2 bg-white', esAdelanto(e) ? 'border-warning' : e.tipo === 'DERIVADO' || e.tipo === 'REASIGNADO' ? 'border-blue-600' : 'border-primary-600')} />
     <div className="text-[11.5px] text-text-muted">{formatearFechaHora(e.fecha)}</div>
     <div className={cn('text-[13.5px] font-semibold', esAdelanto(e) ? 'text-[#b45309]' : 'text-text-main')}>{e.titulo}</div>
     {e.detalle && <div className="text-[12.5px] text-text-secondary">{e.detalle}</div>}
@@ -28,7 +29,9 @@ export const SeguimientoPanel: React.FC<{ expedienteId: string; onCambio?: () =>
   const [datos, setDatos] = useState<LineaTiempo | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [otros, setOtros] = useState<{ usuarioId: string; nombres: string; haceSegundos: number }[]>([]);
+  const { user } = useAuth();
   const [derivando, setDerivando] = useState<DestinatariosDerivacion | null>(null);
+  const [reasignando, setReasignando] = useState(false);
   const [mensaje, setMensaje] = useState<string | null>(null);
 
   const cargar = useCallback(() => {
@@ -69,6 +72,10 @@ export const SeguimientoPanel: React.FC<{ expedienteId: string; onCambio?: () =>
     }
   };
 
+  // Reasigna quien lo tiene, quien se lo asignó o el administrador; si no hay nadie asignado, cualquiera que trabaje la etapa.
+  const puedeReasignar = !datos?.enManosDe || datos.enManosDe.usuarioId === user?.id || datos.enManosDe.derivadoPorId === user?.id || user?.rol === 'ADMIN';
+  const asignadoAOtro = !!datos?.enManosDe && datos.enManosDe.usuarioId !== user?.id;
+
   if (!datos) {
     return error ? <Alert type="error">{error}</Alert> : <div className="py-[30px] text-center"><Spinner size={24} /></div>;
   }
@@ -77,6 +84,11 @@ export const SeguimientoPanel: React.FC<{ expedienteId: string; onCambio?: () =>
     <div>
       {error && <Alert type="error">{error}</Alert>}
       {mensaje && <Alert type="success">{mensaje}</Alert>}
+      {asignadoAOtro && datos.enManosDe && (
+        <Alert type="info">
+          Este expediente está asignado a <strong>{datos.enManosDe.nombres}</strong>. Coordina con esa persona antes de editarlo.
+        </Alert>
+      )}
       {otros.length > 0 && (
         <Alert type="warning">
           <strong>{otros.map((o) => o.nombres).join(', ')}</strong> {otros.length === 1 ? 'tiene' : 'tienen'} abierto este expediente ahora. Coordina con {otros.length === 1 ? 'esa persona' : 'ellas'} antes de
@@ -103,6 +115,11 @@ export const SeguimientoPanel: React.FC<{ expedienteId: string; onCambio?: () =>
           ) : (
             <div className="text-[13px] text-text-muted">Todavía no se derivó a nadie en esta etapa.</div>
           )}
+          {puedeReasignar && (
+            <button type="button" onClick={() => setReasignando(true)} className="mt-[8px] p-0 bg-transparent border-0 cursor-pointer text-[12.5px] font-semibold text-primary-600 hover:underline">
+              {datos.enManosDe ? 'Reasignar a otra persona' : 'Asignar a una persona'}
+            </button>
+          )}
         </div>
       </div>
 
@@ -126,6 +143,20 @@ export const SeguimientoPanel: React.FC<{ expedienteId: string; onCambio?: () =>
         </ol>
       )}
 
+      {reasignando && (
+        <ReasignarModal
+          expedienteId={expedienteId}
+          etapa={datos.etapaActual.etiqueta}
+          onCerrar={() => setReasignando(false)}
+          onReasignado={(nombre) => {
+            setReasignando(false);
+            setMensaje(`Expediente asignado a ${nombre}.`);
+            cargar();
+            onCambio?.();
+          }}
+        />
+      )}
+
       {derivando && (
         <DerivarModal
           expedienteId={expedienteId}
@@ -140,6 +171,56 @@ export const SeguimientoPanel: React.FC<{ expedienteId: string; onCambio?: () =>
         />
       )}
     </div>
+  );
+};
+
+const ReasignarModal: React.FC<{ expedienteId: string; etapa: string; onCerrar: () => void; onReasignado: (nombre: string) => void }> = ({ expedienteId, etapa, onCerrar, onReasignado }) => {
+  const [destinatarioId, setDestinatarioId] = useState('');
+  const [comentario, setComentario] = useState('');
+  const [guardando, setGuardando] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [nombres, setNombres] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    TrazabilidadApi.personas()
+      .then((p) => setNombres(Object.fromEntries(p.map((x) => [x.id, x.nombres]))))
+      .catch(() => undefined);
+  }, []);
+
+  const guardar = async () => {
+    if (!destinatarioId) return setError('Elige a quién se lo asignas.');
+    setGuardando(true);
+    setError(null);
+    try {
+      await TrazabilidadApi.reasignar(expedienteId, destinatarioId, comentario);
+      onReasignado(nombres[destinatarioId] ?? 'la persona elegida');
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'No se pudo asignar.');
+      setGuardando(false);
+    }
+  };
+
+  return (
+    <Modal
+      isOpen
+      onClose={onCerrar}
+      title="Asignar el expediente a otra persona"
+      maxWidth="520px"
+      footer={
+        <>
+          <Button variant="secondary" onClick={onCerrar} disabled={guardando}>
+            Cancelar
+          </Button>
+          <Button variant="primary" onClick={guardar} loading={guardando}>
+            Asignar
+          </Button>
+        </>
+      }
+    >
+      <p className="text-[13px] text-text-secondary mt-0">Sigue en la misma etapa; solo cambia quién lo trabaja. Desde ese momento solo esa persona lo verá en su bandeja. Queda constancia en la línea de tiempo.</p>
+      {error && <Alert type="error">{error}</Alert>}
+      <EntregarA etapa={etapa} destinatarioId={destinatarioId} comentario={comentario} onDestinatario={setDestinatarioId} onComentario={setComentario} />
+    </Modal>
   );
 };
 
