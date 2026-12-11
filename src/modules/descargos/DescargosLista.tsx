@@ -25,6 +25,8 @@ export const DescargosLista: React.FC<Props> = ({ expedienteId, onCambio }) => {
   const [modalAbierto, setModalAbierto] = useState(false);
   const [expandido, setExpandido] = useState<string | null>(null);
   const [adjuntandoId, setAdjuntandoId] = useState<string | null>(null);
+  const [corrigiendo, setCorrigiendo] = useState<DescargoItem | null>(null);
+  const [quitando, setQuitando] = useState<DescargoItem | null>(null);
 
   const cargar = useCallback(async () => {
     try {
@@ -82,6 +84,8 @@ export const DescargosLista: React.FC<Props> = ({ expedienteId, onCambio }) => {
           puedeAdjuntar={lista.puedeRegistrar}
           adjuntando={adjuntandoId === d.id}
           onAdjuntar={(archivos) => adjuntar(d.id, archivos)}
+          onCorregir={() => setCorrigiendo(d)}
+          onQuitar={() => setQuitando(d)}
         />
       ))}
       {lista && (
@@ -91,6 +95,28 @@ export const DescargosLista: React.FC<Props> = ({ expedienteId, onCambio }) => {
           </Button>
           {!lista.puedeRegistrar && lista.motivoNoRegistrable && <span className="text-[11px] text-text-muted">{lista.motivoNoRegistrable}</span>}
         </div>
+      )}
+      {corrigiendo && (
+        <CorregirDescargoModal
+          d={corrigiendo}
+          onClose={() => setCorrigiendo(null)}
+          onGuardado={async () => {
+            setCorrigiendo(null);
+            await cargar();
+            onCambio?.();
+          }}
+        />
+      )}
+      {quitando && (
+        <QuitarDescargoModal
+          d={quitando}
+          onClose={() => setQuitando(null)}
+          onQuitado={async () => {
+            setQuitando(null);
+            await cargar();
+            onCambio?.();
+          }}
+        />
       )}
       {modalAbierto && (
         <AgregarDescargoModal
@@ -115,7 +141,9 @@ const FilaDescargo: React.FC<{
   puedeAdjuntar: boolean;
   adjuntando: boolean;
   onAdjuntar: (archivos: File[]) => void;
-}> = ({ d, expandido, onToggle, onAbrirPdf, puedeAdjuntar, adjuntando, onAdjuntar }) => (
+  onCorregir: () => void;
+  onQuitar: () => void;
+}> = ({ d, expandido, onToggle, onAbrirPdf, puedeAdjuntar, adjuntando, onAdjuntar, onCorregir, onQuitar }) => (
   <div className="bg-[#f8fafc] border border-border rounded-[8px] py-[8px] px-[12px] text-[12px]">
     <div className="flex items-center justify-between gap-[8px] flex-wrap">
       <div className="flex items-center gap-[8px] flex-wrap">
@@ -149,6 +177,16 @@ const FilaDescargo: React.FC<{
           </div>
         )}
         {puedeAdjuntar && (
+          <div className="flex gap-[8px] flex-wrap">
+            <Button size="sm" variant="outline" onClick={onCorregir}>
+              Corregir datos
+            </Button>
+            <Button size="sm" variant="danger" onClick={onQuitar}>
+              Quitar descargo
+            </Button>
+          </div>
+        )}
+        {puedeAdjuntar && (
           <label className="text-[12px] text-text-secondary flex items-center gap-[8px] flex-wrap">
             <span className="font-semibold">{adjuntando ? 'Subiendo…' : 'Adjuntar PDF:'}</span>
             <input
@@ -168,6 +206,106 @@ const FilaDescargo: React.FC<{
     )}
   </div>
 );
+
+/** Corrige fecha, resumen y N° SGD de un descargo ya registrado: abre con lo guardado y pide el motivo. */
+const CorregirDescargoModal: React.FC<{ d: DescargoItem; onClose: () => void; onGuardado: () => void }> = ({ d, onClose, onGuardado }) => {
+  const [fecha, setFecha] = useState(d.fechaPresentacion ? d.fechaPresentacion.slice(0, 10) : '');
+  const [resumen, setResumen] = useState(d.resumen ?? '');
+  const [numeroSgd, setNumeroSgd] = useState(d.numeroDocumentoSgd ?? '');
+  const [motivo, setMotivo] = useState('');
+  const [guardando, setGuardando] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const guardar = async () => {
+    setError(null);
+    if (!fecha) return setError('Ingresa la fecha real de presentación del descargo.');
+    if (fecha > hoyLocal()) return setError('La fecha de presentación no puede ser futura.');
+    if (!resumen.trim()) return setError('Escribe un resumen del descargo.');
+    if (motivo.trim().length < 5) return setError('Indica por qué se corrige (mínimo 5 caracteres).');
+    setGuardando(true);
+    try {
+      await DescargosApi.corregir(d.id, { fechaPresentacion: fecha, resumen: resumen.trim(), numeroDocumentoSgd: numeroSgd.trim() || undefined, motivo: motivo.trim() });
+      onGuardado();
+    } catch (err: any) {
+      setError(err.message || 'No se pudo corregir el descargo.');
+      setGuardando(false);
+    }
+  };
+
+  return (
+    <Modal
+      isOpen
+      onClose={onClose}
+      title="Corregir descargo"
+      maxWidth="640px"
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose} disabled={guardando}>
+            Cancelar
+          </Button>
+          <Button loading={guardando} onClick={guardar}>
+            Guardar cambios
+          </Button>
+        </>
+      }
+    >
+      {error && <Alert type="error">{error}</Alert>}
+      <div className="grid grid-cols-2 gap-x-[14px] max-md:grid-cols-1">
+        <SelectorFecha etiqueta="Fecha de presentación" valor={fecha} max={hoyLocal()} onCambio={setFecha} />
+        <Input label="N° de documento SGD (opcional)" value={numeroSgd} onChange={(e) => setNumeroSgd(e.target.value)} />
+      </div>
+      <Textarea label="Resumen del descargo" value={resumen} onChange={(e) => setResumen(e.target.value)} rows={5} />
+      <Textarea label="¿Por qué se corrige? *" value={motivo} onChange={(e) => setMotivo(e.target.value)} rows={2} placeholder="Ej. Se había llenado con los datos de otro escrito" />
+      <p className="text-[12px] text-text-muted m-0">Los PDF adjuntos no cambian. Queda constancia de lo que había y de lo que quedó.</p>
+    </Modal>
+  );
+};
+
+/** Quitar un descargo registrado por error: pide el motivo y queda copia de lo que tenía en el seguimiento. */
+const QuitarDescargoModal: React.FC<{ d: DescargoItem; onClose: () => void; onQuitado: () => void }> = ({ d, onClose, onQuitado }) => {
+  const [motivo, setMotivo] = useState('');
+  const [guardando, setGuardando] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const quitar = async () => {
+    setError(null);
+    if (motivo.trim().length < 5) return setError('Indica por qué se quita el descargo (mínimo 5 caracteres).');
+    setGuardando(true);
+    try {
+      await DescargosApi.quitar(d.id, motivo.trim());
+      onQuitado();
+    } catch (err: any) {
+      setError(err.message || 'No se pudo quitar el descargo.');
+      setGuardando(false);
+    }
+  };
+
+  return (
+    <Modal
+      isOpen
+      onClose={onClose}
+      title="Quitar descargo"
+      maxWidth="560px"
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose} disabled={guardando}>
+            Cancelar
+          </Button>
+          <Button variant="danger" loading={guardando} onClick={quitar}>
+            Quitar descargo
+          </Button>
+        </>
+      }
+    >
+      {error && <Alert type="error">{error}</Alert>}
+      <p className="text-[13px] text-text-secondary mt-0">
+        Se quitará el descargo {d.fechaPresentacion ? `presentado el ${formatearFecha(d.fechaPresentacion)}` : 'sin fecha'}
+        {d.numeroDocumentoSgd ? ` (SGD N° ${d.numeroDocumentoSgd})` : ''}. En el seguimiento queda una copia de lo que tenía y el motivo.
+      </p>
+      <Textarea label="¿Por qué se quita? *" value={motivo} onChange={(e) => setMotivo(e.target.value)} rows={2} placeholder="Ej. Se registró en este expediente por error" />
+    </Modal>
+  );
+};
 
 /** Fecha, resumen y N° SGD nacen vacíos: se copian del escrito real (nunca "hoy" por defecto). */
 const AgregarDescargoModal: React.FC<{ expedienteId: string; onClose: () => void; onRegistrado: () => void }> = ({

@@ -46,6 +46,11 @@ export const DescargosApi = {
     p.archivos.forEach((a) => fd.append('archivos', a));
     return apiClient<{ id: string }>(`/descargos/expediente/${expedienteId}`, { method: 'POST', body: fd });
   },
+  /** Corrige un descargo ya registrado: pide el motivo y queda constancia de lo que había y lo que quedó. */
+  corregir: (descargoId: string, p: { fechaPresentacion: string; resumen: string; numeroDocumentoSgd?: string; motivo: string }) =>
+    apiClient<{ ok: true }>(`/descargos/${descargoId}`, { method: 'PATCH', body: JSON.stringify(p) }),
+  /** Quita un descargo registrado por error: pide el motivo y queda copia de lo que tenía. */
+  quitar: (descargoId: string, motivo: string) => apiClient<{ ok: true }>(`/descargos/${descargoId}/quitar`, { method: 'POST', body: JSON.stringify({ motivo }) }),
   adjuntarDocumentos: (descargoId: string, archivos: File[]) => {
     const fd = new FormData();
     archivos.forEach((a) => fd.append('archivos', a));
