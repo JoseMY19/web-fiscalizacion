@@ -166,6 +166,27 @@ export const ExpedienteDetallePanel: React.FC<Props> = ({ abierto, onClose, inte
               </div>
             </div>
           )}
+          {/* Los documentos tal como los arma el sistema, a un toque: se ven al lado, sin bajar a cada sección. */}
+          {(acta || nc || medidas.length > 0) && (
+            <div className="flex items-center gap-[8px] flex-wrap mb-[16px]">
+              <span className="text-[11px] font-bold uppercase tracking-[0.6px] text-text-muted mr-[4px]">Ver documentos</span>
+              {acta && (
+                <Button size="sm" variant="outline" onClick={() => verDocumento(`Acta de Fiscalización · N° ${acta.numeroCorrelativo}`, 'FISCALIZACION')}>
+                  Acta de fiscalización
+                </Button>
+              )}
+              {nc && (
+                <Button size="sm" variant="outline" onClick={() => verDocumento(`Notificación de Cargo · N° ${nc.numeroCorrelativo}`, 'NOTIFICACION_CARGO')}>
+                  Notificación de cargo
+                </Button>
+              )}
+              {medidas.map((m) => (
+                <Button key={m.numeroCorrelativo} size="sm" variant="outline" onClick={() => verDocumento(`Acta de Medida Provisional · N° ${m.numeroCorrelativo}`, 'MEDIDA_PROVISIONAL', m.numeroCorrelativo)}>
+                  Medida provisional {m.numeroCorrelativo}
+                </Button>
+              ))}
+            </div>
+          )}
           {/* Validación = revisar que esté completo (reunión). */}
           {expedienteId && <ChecklistValidacion key={versionVista} expedienteId={expedienteId} />}
 
