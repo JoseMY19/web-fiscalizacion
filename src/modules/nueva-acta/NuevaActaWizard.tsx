@@ -13,7 +13,7 @@ import { PasoDatos, SeccionFiscalizador } from './PasoDatos';
 import { PasoAdministrado } from './PasoAdministrado';
 import { PasoInfraccion } from './PasoInfraccion';
 import { PasoActas } from './PasoActas';
-import { PasoFotos } from './PasoFotos';
+import { PasoFotos, SeccionFirmas } from './PasoFotos';
 import { PasoResumen } from './PasoResumen';
 import { VistaPrevia } from './VistaPrevia';
 import {
@@ -85,6 +85,7 @@ export const NuevaActaWizard: React.FC<Props> = ({ onCancelar, onRegistrado, mod
   const idRef = useRef(intervencionId ?? generarUuid());
   const creadaRef = useRef(false);
   const fotosSubidasRef = useRef<Set<string>>(new Set());
+  const firmasSubidasRef = useRef<Set<Blob>>(new Set());
 
   const cambiar = (p: Partial<FormNuevaActa>) => setForm((f) => ({ ...f, ...p }));
 
@@ -147,6 +148,16 @@ export const NuevaActaWizard: React.FC<Props> = ({ onCancelar, onRegistrado, mod
       setProgreso(`Subiendo foto ${n} de ${pendientes.length}…`);
       await DigitalizacionApi.subirFoto(idRef.current, p.tipo, p.archivo);
       fotosSubidasRef.current.add(p.clave);
+    }
+    // Firmas dibujadas (si se negó a firmar, la del administrado no se sube aunque se haya dibujado).
+    const firmas: { rol: 'INSPECTOR' | 'ADMINISTRADO'; firma: Blob }[] = [];
+    if (form.firmaInspector) firmas.push({ rol: 'INSPECTOR', firma: form.firmaInspector });
+    if (form.firmaAdministrado && !(form.ncSeNegoFirmar && form.actuacion === 'INICIA_PAS')) firmas.push({ rol: 'ADMINISTRADO', firma: form.firmaAdministrado });
+    for (const f of firmas) {
+      if (firmasSubidasRef.current.has(f.firma)) continue;
+      setProgreso('Guardando las firmas…');
+      await DigitalizacionApi.subirFirma(idRef.current, f.rol, f.firma);
+      firmasSubidasRef.current.add(f.firma);
     }
   };
 
@@ -340,6 +351,7 @@ export const NuevaActaWizard: React.FC<Props> = ({ onCancelar, onRegistrado, mod
         {clave === 'infraccion' && <PasoInfraccion form={form} onCambio={cambiar} />}
         {clave === 'actas' && <PasoActas form={form} onCambio={cambiar} />}
         {clave === 'fotos' && <PasoFotos form={form} onCambio={cambiar} />}
+        {clave === 'fotos' && <SeccionFirmas form={form} onCambio={cambiar} />}
         {clave === 'revision' && <PasoResumen form={form} />}
         {clave === 'revision' && !limitado && (
           <div className="mb-[16px] p-[14px] rounded-md border border-border bg-bg-subtle">

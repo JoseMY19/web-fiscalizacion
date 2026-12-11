@@ -42,6 +42,7 @@ export const PasoResumen: React.FC<{ form: FormNuevaActa }> = ({ form }) => {
           {form.valorizaciones.length > 0 && <Fila etiqueta="Valorización de obra" valor={form.valorizaciones.map((v) => v.numero).join(', ')} />}
           {form.adicionales.length > 0 && <Fila etiqueta="Retención / decomiso" valor={form.adicionales.map((a) => a.numero).join(', ')} />}
           <Fila etiqueta="Testigos" valor={form.testigos.length ? form.testigos.map((t) => t.nombre).join(', ') : null} />
+          <Fila etiqueta="Firmas dibujadas" valor={[form.firmaInspector && 'fiscalizador', form.firmaAdministrado && 'administrado'].filter(Boolean).join(' y ') || 'Ninguna (la firma está en la foto del papel)'} />
           <Fila etiqueta="Fotos adjuntas" valor={String(fotosEsperadas(form).reduce((n, x) => n + (form.fotos[x.tipo]?.length ?? 0), 0))} />
         </dl>
       </Seccion>

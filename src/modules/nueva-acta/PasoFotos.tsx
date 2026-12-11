@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Alert } from '../../components/common/Common';
 import { DigitalizacionApi, TipoFotoActa } from '../../api/digitalizacion';
 import { Seccion } from './campos';
+import { PadFirma } from './PadFirma';
 import { FormNuevaActa, fotosEsperadas, guardadasDe } from './tipos';
 
 interface Props {
@@ -122,6 +123,28 @@ export const PasoFotos: React.FC<Props> = ({ form, onCambio }) => {
         );
       })}
       {esperadas.length === 0 && <Alert type="info">Primero elige el tipo de actuación.</Alert>}
+    </Seccion>
+  );
+};
+
+/** Firmas dibujadas en pantalla: opcionales, para que salgan en los documentos que arma el sistema. */
+export const SeccionFirmas: React.FC<Props> = ({ form, onCambio }) => {
+  const seNego = form.ncSeNegoFirmar && form.actuacion === 'INICIA_PAS';
+  return (
+    <Seccion
+      titulo="Firmas (opcional)"
+      descripcion="La firma válida es la del papel, que ya está en la foto. Si quieres, dibuja aquí las firmas para que también salgan en los documentos que arma el sistema. Si el administrado se negó a firmar, no se firma."
+    >
+      <div className="grid grid-cols-2 gap-[12px] max-md:grid-cols-1">
+        <PadFirma etiqueta="Firma del fiscalizador" valor={form.firmaInspector} guardada={form.firmasGuardadas.includes('INSPECTOR')} onChange={(b) => onCambio({ firmaInspector: b })} />
+        <PadFirma
+          etiqueta="Firma del administrado"
+          valor={form.firmaAdministrado}
+          guardada={form.firmasGuardadas.includes('ADMINISTRADO')}
+          bloqueadoPor={seNego ? 'Se negó a firmar (marcado en la notificación de cargo)' : undefined}
+          onChange={(b) => onCambio({ firmaAdministrado: b })}
+        />
+      </div>
     </Seccion>
   );
 };

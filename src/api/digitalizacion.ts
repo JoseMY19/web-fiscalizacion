@@ -100,6 +100,14 @@ export const DigitalizacionApi = {
 
   listarAnuladas: () => apiClient<ActaAnulada[]>('/digitalizacion/anuladas'),
 
+  /** Firma dibujada en pantalla (PNG) del fiscalizador o del administrado: sale en los documentos que arma el sistema. */
+  subirFirma: (intervencionId: string, rol: 'INSPECTOR' | 'ADMINISTRADO', firma: Blob) => {
+    const fd = new FormData();
+    fd.append('rol', rol);
+    fd.append('firma', firma, 'firma.png');
+    return apiClient<{ id: string }>(`/digitalizacion/actas/${intervencionId}/firmas`, { method: 'POST', body: fd });
+  },
+
   /** Quita una foto ya guardada del acta (mientras el expediente sigue en validación). */
   quitarFoto: (intervencionId: string, fotoId: string) => apiClient<{ ok: true }>(`/digitalizacion/actas/${intervencionId}/fotos/${fotoId}`, { method: 'DELETE' }),
 

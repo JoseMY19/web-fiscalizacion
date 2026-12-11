@@ -1030,6 +1030,8 @@ export interface BundleIntervencion {
   }[];
   /** Foto del acta física firmada, para el botón "Ver documento" — ver AdjuntarFotoActa en web-campo. */
   fotos?: { id: string; actaTipo: string | null }[];
+  /** De quién hay firma guardada (INSPECTOR / ADMINISTRADO). */
+  firmas?: { id: string; rol: string }[];
   /** Acta que ya existía en papel y se digitalizó en oficina: se corrige en el mismo lugar. */
   digitalizada?: boolean;
   /** Estado de su expediente (si lo tiene): decide cuánto se puede corregir. */

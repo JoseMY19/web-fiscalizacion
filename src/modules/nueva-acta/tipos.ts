@@ -114,6 +114,11 @@ export interface FormNuevaActa {
   fotosGuardadas: { id: string; tipo: TipoFotoActa }[];
   /** Al editar: ids de fotos guardadas que se van a quitar al guardar. */
   fotosQuitadas: string[];
+  /** Firmas dibujadas en pantalla (opcionales: lo firmado de verdad está en la foto del papel). */
+  firmaInspector: Blob | null;
+  firmaAdministrado: Blob | null;
+  /** Al editar: de quién ya hay firma guardada. */
+  firmasGuardadas: string[];
 }
 
 export function formInicial(): FormNuevaActa {
@@ -168,6 +173,9 @@ export function formInicial(): FormNuevaActa {
     fotos: {},
     fotosGuardadas: [],
     fotosQuitadas: [],
+    firmaInspector: null,
+    firmaAdministrado: null,
+    firmasGuardadas: [],
   };
 }
 
@@ -481,6 +489,7 @@ export function formDesdeBundle(b: BundleIntervencion, catalogo: CuisCatalogoIte
   f.valorizaciones = b.actasValorizacionObra.map((v) => ({ numero: v.numeroCorrelativo, estadoObra: texto(v.estadoObra) }));
   f.adicionales = b.actasAdicionales.map((a) => ({ tipo: a.tipo, numero: a.numeroCorrelativo, detalle: texto(a.detalle) }));
 
+  f.firmasGuardadas = Array.from(new Set((b.firmas ?? []).map((x) => x.rol)));
   f.fotosGuardadas = (b.fotos ?? []).filter((foto) => !!foto.actaTipo).map((foto) => ({ id: foto.id, tipo: foto.actaTipo as TipoFotoActa }));
   return f;
 }
