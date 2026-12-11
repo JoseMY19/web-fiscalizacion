@@ -968,6 +968,8 @@ export interface BundleIntervencion {
     distrito?: string;
     giroUso?: string;
     numeroLicenciaFuncionamiento?: string;
+    /** Segundo domicilio de notificación: el del DNI (PIDE). */
+    domicilioDni?: string;
   };
   cuis: {
     cuisCodigoId: string;
@@ -1028,6 +1030,14 @@ export interface BundleIntervencion {
   }[];
   /** Foto del acta física firmada, para el botón "Ver documento" — ver AdjuntarFotoActa en web-campo. */
   fotos?: { id: string; actaTipo: string | null }[];
+  /** De quién hay firma guardada (INSPECTOR / ADMINISTRADO). */
+  firmas?: { id: string; rol: string }[];
+  /** Acta que ya existía en papel y se digitalizó en oficina: se corrige en el mismo lugar. */
+  digitalizada?: boolean;
+  /** Estado de su expediente (si lo tiene): decide cuánto se puede corregir. */
+  estadoExpediente?: 'PENDIENTE_VALIDACION' | 'OBSERVADO' | 'VALIDADO' | 'ANULADO';
+  /** Si el acta se anuló (queda como registro). */
+  anulacion?: { en: string; porNombres: string | null; motivo: string; reemplazadaPor: string | null };
 }
 
 export interface CorregirIntervencionPayload {

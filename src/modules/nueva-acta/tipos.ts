@@ -1,4 +1,5 @@
 import { ActaDigitalizadaPayload, BaseCalculo, CuisCatalogoItem, OrigenActa, TipoFotoActa } from '../../api/digitalizacion';
+import type { BundleIntervencion } from '../../api';
 
 /**
  * Todo lo que se digitaliza ya existe en papel: los N° de acta, las fechas y el fiscalizador se copian tal cual del
@@ -71,6 +72,8 @@ export interface FormNuevaActa {
   distrito: string;
   giroUso: string;
   numeroLicencia: string;
+  /** Segundo domicilio de notificación: el que figura en su DNI (PIDE está bloqueado, lo escribe la oficina). */
+  domicilioDni: string;
   // 3. Infracción
   cuis: CuisElegido[];
   // 4. Actas
@@ -97,12 +100,25 @@ export interface FormNuevaActa {
   ncReceptorNombre: string;
   ncReceptorDocumento: string;
   ncReceptorRelacion: string;
+  /** Casilla de ayuda: quien recibió es el mismo administrado (copia sus datos). */
+  ncReceptorEsAdministrado: boolean;
+  /** Referencias del domicilio donde se notificará (si la NC quedó pendiente). */
+  ncReferenciasDomicilio: string;
   testigos: { nombre: string; documento: string }[];
   medidas: { numero: string; tipo: string; descripcion: string; lugar: string; observaciones: string; seEjecuto: boolean | null }[];
   valorizaciones: { numero: string; estadoObra: string }[];
   adicionales: { tipo: 'RETENCION_VEHICULO' | 'DECOMISO'; numero: string; detalle: string }[];
   // 5. Fotos
   fotos: Partial<Record<TipoFotoActa, File[]>>;
+  /** Al editar: las fotos que ya están guardadas. */
+  fotosGuardadas: { id: string; tipo: TipoFotoActa }[];
+  /** Al editar: ids de fotos guardadas que se van a quitar al guardar. */
+  fotosQuitadas: string[];
+  /** Firmas dibujadas en pantalla (opcionales: lo firmado de verdad está en la foto del papel). */
+  firmaInspector: Blob | null;
+  firmaAdministrado: Blob | null;
+  /** Al editar: de quién ya hay firma guardada. */
+  firmasGuardadas: string[];
 }
 
 export function formInicial(): FormNuevaActa {
@@ -124,6 +140,7 @@ export function formInicial(): FormNuevaActa {
     distrito: '',
     giroUso: '',
     numeroLicencia: '',
+    domicilioDni: '',
     cuis: [],
     exhNumero: '',
     exhPresunta: '',
@@ -147,11 +164,18 @@ export function formInicial(): FormNuevaActa {
     ncReceptorNombre: '',
     ncReceptorDocumento: '',
     ncReceptorRelacion: '',
+    ncReceptorEsAdministrado: false,
+    ncReferenciasDomicilio: '',
     testigos: [],
     medidas: [],
     valorizaciones: [],
     adicionales: [],
     fotos: {},
+    fotosGuardadas: [],
+    fotosQuitadas: [],
+    firmaInspector: null,
+    firmaAdministrado: null,
+    firmasGuardadas: [],
   };
 }
 
@@ -176,14 +200,20 @@ export function fotosEsperadas(f: FormNuevaActa): { tipo: TipoFotoActa; etiqueta
 const vacio = (s: string) => !s.trim();
 const DOCUMENTO_VALIDO = /^(\d{8}|[A-Za-z0-9]{9,12})$/;
 
+export function erroresFiscalizador(f: FormNuevaActa): string[] {
+  const e: string[] = [];
+  if (!DOCUMENTO_VALIDO.test(f.fiscalizadorDni.trim())) e.push('Escribe el DNI del fiscalizador tal como figura en el acta (8 dígitos).');
+  if (vacio(f.fiscalizadorNombres)) e.push('Escribe el nombre del fiscalizador tal como figura en el acta.');
+  return e;
+}
+
 export function erroresDatos(f: FormNuevaActa): string[] {
   const e: string[] = [];
   if (!f.actuacion) e.push('Elige el tipo de actuación.');
   if (vacio(f.fechaHora)) e.push('Indica la fecha y hora en que se levantó el acta.');
   else if (new Date(f.fechaHora).getTime() > Date.now()) e.push('La fecha y hora del acta no pueden ser futuras.');
   if (vacio(f.direccion)) e.push('Indica la dirección o el lugar de la intervención.');
-  if (!DOCUMENTO_VALIDO.test(f.fiscalizadorDni.trim())) e.push('Escribe el DNI del fiscalizador tal como figura en el acta (8 dígitos).');
-  if (vacio(f.fiscalizadorNombres)) e.push('Escribe el nombre del fiscalizador tal como figura en el acta.');
+  e.push(...erroresFiscalizador(f));
   return e;
 }
 
@@ -192,6 +222,7 @@ export function erroresAdministrado(f: FormNuevaActa): string[] {
   if (f.identificado) {
     if (vacio(f.numeroDocumento)) e.push('Escribe el DNI o RUC del administrado.');
     if (vacio(f.nombresRazonSocial)) e.push('Escribe el nombre o la razón social del administrado.');
+    if (vacio(f.domicilio)) e.push('Escribe el domicilio del administrado (ahí se notifican el IFI y la resolución).');
   } else {
     if (f.motivoNoIdentificado === 'OTRO' && f.motivoNoIdentificadoDetalle.trim().length < 10) e.push('Explica el motivo (mínimo 10 caracteres).');
   }
@@ -240,10 +271,25 @@ export function erroresActas(f: FormNuevaActa): string[] {
   return e;
 }
 
+/** Fotos ya guardadas de un acta que no se han marcado para quitar. */
+export function guardadasDe(f: FormNuevaActa, tipo: TipoFotoActa): { id: string; tipo: TipoFotoActa }[] {
+  return f.fotosGuardadas.filter((x) => x.tipo === tipo && !f.fotosQuitadas.includes(x.id));
+}
+
+/** Documentos que el sistema arma a partir de lo escrito (acta, notificación de cargo, medidas). */
+export function documentosDelFormulario(f: FormNuevaActa): { titulo: string; tipo: 'EXHORTACION' | 'FISCALIZACION' | 'MEDIDA_PROVISIONAL' | 'NOTIFICACION_CARGO'; medida?: string }[] {
+  const lista: { titulo: string; tipo: 'EXHORTACION' | 'FISCALIZACION' | 'MEDIDA_PROVISIONAL' | 'NOTIFICACION_CARGO'; medida?: string }[] = [];
+  if (f.actuacion === 'EXHORTACION') lista.push({ titulo: 'Acta de exhortación', tipo: 'EXHORTACION' });
+  if (f.actuacion === 'CONSTATACION' || f.actuacion === 'INICIA_PAS') lista.push({ titulo: 'Acta de fiscalización', tipo: 'FISCALIZACION' });
+  if (f.actuacion === 'INICIA_PAS') lista.push({ titulo: 'Notificación de cargo', tipo: 'NOTIFICACION_CARGO' });
+  f.medidas.forEach((m) => lista.push({ titulo: `Acta de medida provisional ${m.numero}`, tipo: 'MEDIDA_PROVISIONAL', medida: m.numero }));
+  return lista;
+}
+
 /** Fotos principales que faltan (no bloquea: se avisa y la persona decide). */
 export function fotosFaltantes(f: FormNuevaActa): string[] {
   return fotosEsperadas(f)
-    .filter((x) => x.principal && (f.fotos[x.tipo]?.length ?? 0) === 0)
+    .filter((x) => x.principal && (f.fotos[x.tipo]?.length ?? 0) + guardadasDe(f, x.tipo).length === 0)
     .map((x) => x.etiqueta);
 }
 
@@ -264,22 +310,21 @@ export function armarPayload(f: FormNuevaActa, id: string): ActaDigitalizadaPayl
     tipoActuacion: f.actuacion,
     versionLocal: 1,
     fiscalizador: { dni: f.fiscalizadorDni.trim(), nombres: f.fiscalizadorNombres.trim() },
-    administrado: f.identificado
-      ? {
-          identificado: true,
-          tipoDocumento: opt(f.tipoDocumento),
-          numeroDocumento: f.numeroDocumento.trim(),
-          nombresRazonSocial: f.nombresRazonSocial.trim(),
-          domicilio: opt(f.domicilio),
-          distrito: opt(f.distrito),
-          giroUso: opt(f.giroUso),
-          numeroLicenciaFuncionamiento: opt(f.numeroLicencia),
-        }
-      : {
-          identificado: false,
-          motivoNoIdentificado: f.motivoNoIdentificado,
-          motivoNoIdentificadoDetalle: f.motivoNoIdentificado === 'OTRO' ? f.motivoNoIdentificadoDetalle.trim() : undefined,
-        },
+    administrado: {
+      identificado: f.identificado,
+      ...(f.identificado
+        ? {}
+        : { motivoNoIdentificado: f.motivoNoIdentificado, motivoNoIdentificadoDetalle: f.motivoNoIdentificado === 'OTRO' ? f.motivoNoIdentificadoDetalle.trim() : undefined }),
+      // Los datos se guardan aunque en el acto no se identificara: la oficina pudo identificar al administrado después.
+      tipoDocumento: f.numeroDocumento.trim() ? opt(f.tipoDocumento) : undefined,
+      numeroDocumento: opt(f.numeroDocumento),
+      nombresRazonSocial: opt(f.nombresRazonSocial),
+      domicilio: opt(f.domicilio),
+      distrito: opt(f.distrito),
+      giroUso: opt(f.giroUso),
+      numeroLicenciaFuncionamiento: opt(f.numeroLicencia),
+      domicilioDni: opt(f.domicilioDni),
+    },
     cuis: f.cuis.map((c) => ({ cuisCodigoId: c.item.id, cuisEscalaMontoId: c.escalaId || undefined })),
     testigos: f.testigos.map((t, i) => ({ orden: (i + 1) as 1 | 2, nombre: t.nombre.trim(), documento: t.documento.trim() })),
     actasMedidaProvisional: f.medidas.map((m) => ({
@@ -328,7 +373,123 @@ export function armarPayload(f: FormNuevaActa, id: string): ActaDigitalizadaPayl
       receptorRelacion: entregada ? opt(f.ncReceptorRelacion) : undefined,
       seNegoIdentificarse: entregada ? f.ncSeNegoIdentificarse : undefined,
       seNegoFirmar: entregada ? f.ncSeNegoFirmar : undefined,
+      domicilioObservaciones: opt(f.ncReferenciasDomicilio),
     };
   }
   return payload;
+}
+
+// ─── Sugerencias a partir del código de infracción ───────────────────────
+
+/**
+ * La base de cálculo se sugiere según el código CUIS elegido (los de urbanismo se calculan sobre el valor de la obra; el
+ * resto sobre la UIT). Es solo una sugerencia visible: la persona la puede cambiar y nunca se asume en silencio.
+ */
+export function baseSugerida(f: FormNuevaActa): BaseCalculo | null {
+  if (f.cuis.length === 0) return null;
+  return f.cuis.some((c) => c.item.sugiereValorizacionObra) ? 'VALOR_OBRA' : 'UIT_FIJO';
+}
+
+/** Monto de referencia (S/) según las escalas elegidas y la UIT vigente. Solo orientativo: vale el monto del papel. */
+export function montoReferencia(f: FormNuevaActa, uit: number | null): number | null {
+  if (!uit || f.cuis.length === 0) return null;
+  let total = 0;
+  for (const c of f.cuis) {
+    const escala = c.item.escalas.find((e) => e.id === c.escalaId);
+    if (!escala) return null;
+    total += (escala.porcentaje / 100) * uit;
+  }
+  return Math.round(total * 100) / 100;
+}
+
+// ─── Del expediente guardado al formulario (para editar) ─────────────────
+
+const aLocal = (iso: string | undefined | null): string => {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  const local = new Date(d.getTime() - d.getTimezoneOffset() * 60000);
+  return local.toISOString().slice(0, 16);
+};
+const texto = (v: unknown): string => (v === null || v === undefined ? '' : String(v));
+
+export function formDesdeBundle(b: BundleIntervencion, catalogo: CuisCatalogoItem[]): FormNuevaActa {
+  const f = formInicial();
+  f.actuacion = b.tipoActuacion;
+  f.origen = b.origen as OrigenActa;
+  f.referenciaOrigen = texto(b.referenciaOrigen);
+  f.fechaHora = aLocal(b.fechaHoraInicio);
+  f.direccion = texto(b.direccionAproximada);
+  f.fiscalizadorDni = b.fiscalizador?.dni ?? '';
+  f.fiscalizadorNombres = b.fiscalizador?.nombres ?? '';
+
+  const ad = b.administrado;
+  if (ad) {
+    f.identificado = ad.identificado;
+    f.motivoNoIdentificado = ad.motivoNoIdentificado ?? 'VIA_PUBLICA';
+    f.motivoNoIdentificadoDetalle = texto(ad.motivoNoIdentificadoDetalle);
+    f.tipoDocumento = ad.tipoDocumento || 'DNI';
+    f.numeroDocumento = texto(ad.numeroDocumento);
+    f.nombresRazonSocial = texto(ad.nombresRazonSocial);
+    f.domicilio = texto(ad.domicilio);
+    f.distrito = texto(ad.distrito);
+    f.giroUso = texto(ad.giroUso);
+    f.numeroLicencia = texto(ad.numeroLicenciaFuncionamiento);
+    f.domicilioDni = texto(ad.domicilioDni);
+  }
+
+  f.cuis = b.cuis
+    .map((c) => {
+      const item = catalogo.find((x) => x.id === c.cuisCodigoId);
+      return item ? { item, escalaId: c.cuisEscalaMontoId ?? '' } : null;
+    })
+    .filter((x): x is CuisElegido => x !== null);
+
+  const ex = b.actaExhortacion;
+  if (ex) {
+    f.exhNumero = ex.numeroCorrelativo;
+    f.exhPresunta = ex.presuntaInfraccion;
+    f.exhBase = ex.baseCalculo as BaseCalculo;
+    f.exhMonto = texto(ex.montoPosibleDeuda);
+    f.exhPlazo = texto(ex.plazoSubsanacion);
+    f.exhObservaciones = texto(ex.observaciones);
+  }
+  const fi = b.actaFiscalizacion;
+  if (fi) {
+    f.fisNumero = fi.numeroCorrelativo;
+    f.fisHechos = fi.hechosVerificados;
+    f.fisObservacionesAdministrado = texto(fi.observacionesAdministrado);
+  }
+  const nc = b.notificacionCargo;
+  if (nc) {
+    f.ncNumero = nc.numeroCorrelativo;
+    f.ncBase = nc.baseCalculo as BaseCalculo;
+    f.ncMonto = texto(nc.montoPasibleMulta);
+    f.ncMedidaComplementaria = texto(nc.medidaComplementaria);
+    f.ncPlaca = texto(nc.placaRodaje);
+    f.ncFechaDeteccion = nc.fechaDeteccion ? nc.fechaDeteccion.slice(0, 10) : '';
+    f.ncEntregada = nc.modoNotificacion ? nc.modoNotificacion !== 'DOMICILIARIA_PENDIENTE' : null;
+    f.ncFechaNotificacion = aLocal(nc.fechaNotificacion);
+    f.ncSeNegoFirmar = !!nc.seNegoFirmar;
+    f.ncSeNegoIdentificarse = !!nc.seNegoIdentificarse;
+    f.ncReceptorNombre = texto(nc.receptorNombre);
+    f.ncReceptorDocumento = texto(nc.receptorDocumento);
+    f.ncReceptorRelacion = texto(nc.receptorRelacion);
+    f.ncReferenciasDomicilio = texto(nc.domicilioObservaciones);
+  }
+  f.testigos = b.testigos.map((t) => ({ nombre: t.nombre, documento: t.documento }));
+  f.medidas = b.actasMedidaProvisional.map((m) => ({
+    numero: m.numeroCorrelativo,
+    tipo: m.tipoMedida,
+    descripcion: texto(m.descripcion),
+    lugar: texto(m.lugarEjecucion),
+    observaciones: texto(m.observacionesAdministrado),
+    seEjecuto: (m as { seEjecutoEnActo?: boolean | null }).seEjecutoEnActo ?? null,
+  }));
+  f.valorizaciones = b.actasValorizacionObra.map((v) => ({ numero: v.numeroCorrelativo, estadoObra: texto(v.estadoObra) }));
+  f.adicionales = b.actasAdicionales.map((a) => ({ tipo: a.tipo, numero: a.numeroCorrelativo, detalle: texto(a.detalle) }));
+
+  f.firmasGuardadas = Array.from(new Set((b.firmas ?? []).map((x) => x.rol)));
+  f.fotosGuardadas = (b.fotos ?? []).filter((foto) => !!foto.actaTipo).map((foto) => ({ id: foto.id, tipo: foto.actaTipo as TipoFotoActa }));
+  return f;
 }

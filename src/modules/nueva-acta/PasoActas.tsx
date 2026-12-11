@@ -1,16 +1,22 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
+import { ConfiguracionApi } from '../../api';
 import { Alert, Button, Input, Select, Textarea } from '../../components/common/Common';
 import { BaseCalculo } from '../../api/digitalizacion';
 import { CampoCorrelativo, Casilla, Columnas, Opciones, Seccion } from './campos';
-import { BASES_CALCULO, FormNuevaActa, TIPOS_MEDIDA, tieneExhortacion, tieneFiscalizacion, tieneNotificacionCargo } from './tipos';
+import { BASES_CALCULO, baseSugerida, FormNuevaActa, montoReferencia, TIPOS_MEDIDA, tieneExhortacion, tieneFiscalizacion, tieneNotificacionCargo } from './tipos';
 
 interface Props {
   form: FormNuevaActa;
   onCambio: (p: Partial<FormNuevaActa>) => void;
 }
 
-const SelectBase: React.FC<{ etiqueta: string; valor: BaseCalculo | ''; onChange: (v: BaseCalculo | '') => void }> = ({ etiqueta, valor, onChange }) => (
-  <Select label={etiqueta} value={valor} onChange={(e) => onChange(e.target.value as BaseCalculo | '')} helperText="Elígela según el papel: no hay una por defecto.">
+const SelectBase: React.FC<{ etiqueta: string; valor: BaseCalculo | ''; sugerida: BaseCalculo | null; onChange: (v: BaseCalculo | '') => void }> = ({ etiqueta, valor, sugerida, onChange }) => (
+  <Select
+    label={etiqueta}
+    value={valor}
+    onChange={(e) => onChange(e.target.value as BaseCalculo | '')}
+    helperText={sugerida && valor === sugerida ? 'Sugerida por la infracción elegida. Cámbiala si el acta dice otra cosa.' : 'Elígela según el papel.'}
+  >
     <option value="">Elige…</option>
     {BASES_CALCULO.map((b) => (
       <option key={b.valor} value={b.valor}>
@@ -39,6 +45,29 @@ const Tarjeta: React.FC<{ titulo: string; onQuitar: () => void; children: React.
 export const PasoActas: React.FC<Props> = ({ form, onCambio }) => {
   const set = <K extends keyof FormNuevaActa>(k: K, v: FormNuevaActa[K]) => onCambio({ [k]: v } as Partial<FormNuevaActa>);
 
+  // La base de cálculo se sugiere según el código CUIS (visible y cambiable: nunca se asume en silencio).
+  const sugerida = baseSugerida(form);
+  useEffect(() => {
+    if (!sugerida) return;
+    const cambios: Partial<FormNuevaActa> = {};
+    if (tieneExhortacion(form) && form.exhBase === '') cambios.exhBase = sugerida;
+    if (tieneNotificacionCargo(form) && form.ncBase === '') cambios.ncBase = sugerida;
+    if (Object.keys(cambios).length > 0) onCambio(cambios);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sugerida]);
+
+  // Monto de referencia: porcentaje de la escala por la UIT vigente. Solo orienta; vale el monto que dice el papel.
+  const [uit, setUit] = useState<number | null>(null);
+  useEffect(() => {
+    ConfiguracionApi.getParametrosUit()
+      .then((lista) => {
+        const vigente = [...lista].sort((a, b) => b.anio - a.anio).find((p) => !p.vigenteHasta) ?? [...lista].sort((a, b) => b.anio - a.anio)[0];
+        setUit(vigente ? Number(vigente.valorSoles) : null);
+      })
+      .catch(() => setUit(null));
+  }, []);
+  const referencia = form.ncBase === 'UIT_FIJO' ? montoReferencia(form, uit) : null;
+
   return (
     <>
       {tieneExhortacion(form) && (
@@ -46,7 +75,7 @@ export const PasoActas: React.FC<Props> = ({ form, onCambio }) => {
           <CampoCorrelativo etiqueta="N° de acta de exhortación" tipo="EXHORTACION" valor={form.exhNumero} onChange={(v) => set('exhNumero', v)} />
           <Textarea label="Presunta infracción *" rows={3} value={form.exhPresunta} onChange={(e) => set('exhPresunta', e.target.value)} />
           <Columnas>
-            <SelectBase etiqueta="Base de cálculo *" valor={form.exhBase} onChange={(v) => set('exhBase', v)} />
+            <SelectBase etiqueta="Base de cálculo *" valor={form.exhBase} sugerida={sugerida} onChange={(v) => set('exhBase', v)} />
             <Input label="Monto posible de deuda (S/)" type="number" value={form.exhMonto} onChange={(e) => set('exhMonto', e.target.value)} />
           </Columnas>
           <Input label="Plazo de subsanación" placeholder="Ej. 5 días hábiles" value={form.exhPlazo} onChange={(e) => set('exhPlazo', e.target.value)} />
@@ -77,8 +106,14 @@ export const PasoActas: React.FC<Props> = ({ form, onCambio }) => {
         <Seccion titulo="Notificación de cargo">
           <CampoCorrelativo etiqueta="N° de notificación de cargo" tipo="NOTIFICACION_CARGO" valor={form.ncNumero} onChange={(v) => set('ncNumero', v)} />
           <Columnas>
-            <SelectBase etiqueta="Base de cálculo *" valor={form.ncBase} onChange={(v) => set('ncBase', v)} />
-            <Input label="Monto pasible de multa (S/)" type="number" value={form.ncMonto} onChange={(e) => set('ncMonto', e.target.value)} />
+            <SelectBase etiqueta="Base de cálculo *" valor={form.ncBase} sugerida={sugerida} onChange={(v) => set('ncBase', v)} />
+            <Input
+              label="Monto pasible de multa (S/)"
+              type="number"
+              value={form.ncMonto}
+              onChange={(e) => set('ncMonto', e.target.value)}
+              helperText={referencia !== null ? `Referencia por el código y la UIT vigente: S/ ${referencia.toLocaleString('es-PE', { minimumFractionDigits: 2 })}. Escribe el monto que dice el papel.` : 'El que dice el papel.'}
+            />
           </Columnas>
           <Columnas>
             <Input label="Fecha de detección *" type="date" max={new Date().toISOString().slice(0, 10)} value={form.ncFechaDeteccion} onChange={(e) => set('ncFechaDeteccion', e.target.value)} />
@@ -97,10 +132,30 @@ export const PasoActas: React.FC<Props> = ({ form, onCambio }) => {
             onChange={(v) => set('ncEntregada', v)}
           />
           {form.ncEntregada === false && (
-            <Alert type="info">La fecha de notificación queda vacía a propósito: se completará cuando se entregue de verdad.</Alert>
+            <>
+              <Alert type="info">La fecha de notificación queda vacía a propósito: se completará cuando se entregue de verdad.</Alert>
+              <Input
+                label="Domicilio donde se notificará"
+                value={form.domicilio}
+                onChange={(e) => set('domicilio', e.target.value)}
+                helperText="El notificador lo necesita. Es el mismo domicilio del administrado."
+              />
+              <Input label="Referencias del domicilio" placeholder="Ej. puerta verde, 2.º piso, suministro 12345" value={form.ncReferenciasDomicilio} onChange={(e) => set('ncReferenciasDomicilio', e.target.value)} />
+            </>
           )}
           {form.ncEntregada === true && (
             <>
+              <Casilla
+                etiqueta="Recibió el mismo administrado (copia sus datos)"
+                marcada={form.ncReceptorEsAdministrado}
+                onChange={(v) =>
+                  onCambio(
+                    v
+                      ? { ncReceptorEsAdministrado: true, ncReceptorNombre: form.nombresRazonSocial, ncReceptorDocumento: form.numeroDocumento, ncReceptorRelacion: 'El propio administrado' }
+                      : { ncReceptorEsAdministrado: false },
+                  )
+                }
+              />
               <Input
                 label="Fecha y hora de entrega *"
                 type="datetime-local"
