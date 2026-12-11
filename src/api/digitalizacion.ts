@@ -56,6 +56,26 @@ export type TipoFotoActa =
   | 'ACTA_VALORIZACION_OBRA'
   | 'ACTA_ADICIONAL';
 
+export interface CambioActa {
+  campo: string;
+  antes: string;
+  despues: string;
+}
+
+export interface ActaAnulada {
+  intervencionId: string;
+  tipoActuacion: string;
+  numeroExpediente: string | null;
+  correlativos: string[];
+  administrado: string | null;
+  fiscalizador: string;
+  fechaActa: string;
+  anuladaEn: string;
+  anuladaPor: string | null;
+  motivo: string;
+  reemplazadaPor: string | null;
+}
+
 export const DigitalizacionApi = {
   catalogoCuis: () => apiClient<CuisCatalogoItem[]>('/cuis/codigos/catalogo'),
 
@@ -66,6 +86,16 @@ export const DigitalizacionApi = {
     apiClient<{ disponible: boolean }>(`/actas/correlativo-disponible?tipo=${tipo}&numero=${encodeURIComponent(numero)}`),
 
   crear: (payload: ActaDigitalizadaPayload) => apiClient<{ id: string; yaExistia: boolean }>('/digitalizacion/actas', { method: 'POST', body: JSON.stringify(payload) }),
+
+  /** Corrige un acta digitalizada en el mismo lugar. Devuelve qué cambió. */
+  editar: (id: string, payload: ActaDigitalizadaPayload) =>
+    apiClient<{ cambios: CambioActa[]; limitado: boolean }>(`/digitalizacion/actas/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),
+
+  /** Anula un acta (no se borra). Solo quien tiene la acción "Anular actas". */
+  anular: (id: string, motivo: string, reemplazadaPor?: string) =>
+    apiClient<{ ok: true }>(`/digitalizacion/actas/${id}/anular`, { method: 'POST', body: JSON.stringify({ motivo, reemplazadaPor: reemplazadaPor?.trim() || undefined }) }),
+
+  listarAnuladas: () => apiClient<ActaAnulada[]>('/digitalizacion/anuladas'),
 
   subirFoto: (intervencionId: string, actaTipo: TipoFotoActa, archivo: File) => {
     const fd = new FormData();

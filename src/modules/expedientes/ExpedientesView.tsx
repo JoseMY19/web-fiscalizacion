@@ -4,8 +4,8 @@ import {
   ExpedienteItem,
 } from '../../api';
 import { ExpedientesObservadosApi, ExpedienteObservadoItem } from '../../api/expedientesObservados';
-import { Button, Modal, Textarea, Alert } from '../../components/common/Common';
-import { Buscador, PageHeader, SegmentedTabs } from '../../components/common/PageKit';
+import { Button, Input, Modal, Textarea, Alert } from '../../components/common/Common';
+import { Buscador, PageHeader, PanelTabla, SegmentedTabs, TABLA } from '../../components/common/PageKit';
 import { TodoAlDia } from '../../components/common/TodoAlDia';
 import { EsqueletoTarjetas } from '../../components/common/EsqueletoTarjetas';
 import { useConfirm } from '../../context/ConfirmContext';
@@ -15,10 +15,15 @@ import { ExpedienteDetallePanel } from './ExpedienteDetallePanel';
 import { socket } from '../../lib/socket';
 import { TarjetaObservada, TarjetaPorValidar } from './TarjetasBandeja';
 import { NuevaActaWizard } from '../nueva-acta/NuevaActaWizard';
+import { EditarActa } from '../nueva-acta/EditarActa';
+import { ActaAnulada, DigitalizacionApi } from '../../api/digitalizacion';
+import { useAuth } from '../../context/AuthContext';
+import { tieneAccion } from '../../lib/permisos';
+import { formatearFecha, formatearFechaHora } from '../../lib/fechas';
 
 import { Paginado } from '../../components/common/Paginacion';
 import { EntregarA } from '../../components/common/EntregarA';
-type Pestana = 'validar' | 'observadas' | 'digitalizar';
+type Pestana = 'validar' | 'observadas' | 'digitalizar' | 'anuladas';
 
 /** Expediente abierto en el panel de detalle; `decidir` = viene de la bandeja y se puede aprobar u observar desde ahí. */
 interface DetalleAbierto {
@@ -40,6 +45,44 @@ export const ExpedientesView: React.FC = () => {
 
   // Panel de detalle (expediente completo)
   const [detalle, setDetalle] = useState<DetalleAbierto | null>(null);
+
+  // Corregir un acta digitalizada en el mismo lugar (sin observarla) y anular actas (no se borran: quedan como registro).
+  const { user } = useAuth();
+  const puedeAnular = tieneAccion(user?.permisos, 'ANULAR_ACTAS');
+  const [editando, setEditando] = useState<{ intervencionId: string; numero?: string } | null>(null);
+  const [anularModal, setAnularModal] = useState<{ intervencionId: string; numero?: string } | null>(null);
+  const [anularMotivo, setAnularMotivo] = useState('');
+  const [anularReemplazo, setAnularReemplazo] = useState('');
+  const [anuladas, setAnuladas] = useState<ActaAnulada[] | null>(null);
+
+  const cargarAnuladas = () => {
+    DigitalizacionApi.listarAnuladas()
+      .then(setAnuladas)
+      .catch((err) => setMessage({ type: 'error', text: err instanceof Error ? err.message : 'No se pudieron cargar las actas anuladas.' }));
+  };
+
+  const confirmarAnulacion = async () => {
+    if (!anularModal) return;
+    if (anularMotivo.trim().length < 10) {
+      setMessage({ type: 'error', text: 'Explica por qué se anula el acta (mínimo 10 caracteres).' });
+      return;
+    }
+    setActionLoading(true);
+    try {
+      await DigitalizacionApi.anular(anularModal.intervencionId, anularMotivo.trim(), anularReemplazo);
+      setMessage({ type: 'success', text: `Acta${anularModal.numero ? ` del expediente ${anularModal.numero}` : ''} anulada: queda como registro.` });
+      setAnularModal(null);
+      setAnularMotivo('');
+      setAnularReemplazo('');
+      setDetalle(null);
+      cargar();
+      if (puedeAnular) cargarAnuladas();
+    } catch (err: any) {
+      setMessage({ type: 'error', text: err.message || 'No se pudo anular el acta.' });
+    } finally {
+      setActionLoading(false);
+    }
+  };
 
   // Modal de Observación (SP2)
   const [observarModal, setObservarModal] = useState<{ isOpen: boolean; id: string; numero: string }>({
@@ -208,7 +251,18 @@ export const ExpedientesView: React.FC = () => {
 
       {message && <Alert type={message.type}>{message.text}</Alert>}
 
-      {digitalizando ? (
+      {editando ? (
+        <EditarActa
+          intervencionId={editando.intervencionId}
+          numeroExpediente={editando.numero}
+          onCancelar={() => setEditando(null)}
+          onGuardado={(texto) => {
+            setMessage({ type: 'success', text: texto });
+            setEditando(null);
+            cargar();
+          }}
+        />
+      ) : digitalizando ? (
         <NuevaActaWizard
           onCancelar={() => setActiveTab('validar')}
           onRegistrado={(texto) => {
@@ -224,28 +278,84 @@ export const ExpedientesView: React.FC = () => {
             <SegmentedTabs<Pestana>
               items={[
                 { clave: 'validar', etiqueta: 'Por validar', contador: loading ? undefined : expedientes.length },
-                { clave: 'observadas', etiqueta: 'Observadas', contador: observadas.length > 0 ? observadas.length : undefined, tono: 'danger' },
+                // "Observadas" solo aparece si hay alguna (las actas digitalizadas se corrigen en el mismo lugar, no se observan).
+                ...(observadas.length > 0 || activeTab === 'observadas'
+                  ? [{ clave: 'observadas' as Pestana, etiqueta: 'Observadas', contador: observadas.length > 0 ? observadas.length : undefined, tono: 'danger' as const }]
+                  : []),
+                ...(puedeAnular ? [{ clave: 'anuladas' as Pestana, etiqueta: 'Anuladas', contador: anuladas ? anuladas.length : undefined }] : []),
               ]}
               activa={activeTab}
-              onChange={setActiveTab}
+              onChange={(p) => {
+                setActiveTab(p);
+                if (p === 'anuladas') cargarAnuladas();
+              }}
             />
           </div>
 
           {/* Qué se está viendo y búsqueda */}
           <div className="flex items-center justify-between gap-[12px] flex-wrap py-[12px] px-[16px] rounded-lg bg-bg-card border border-border shadow-xs animate-aparecer [animation-delay:150ms]">
             <p key={activeTab} className="text-[13px] text-text-muted m-0 animate-aparecer [animation-duration:300ms]">
-              {activeTab === 'observadas' ? (
+              {activeTab === 'anuladas' ? (
+                <>
+                  <span className="font-bold text-text-main">Anuladas:</span> actas que se anularon. No se borran: quedan como registro, con su motivo.
+                </>
+              ) : activeTab === 'observadas' ? (
                 <>
                   <span className="font-bold text-text-main">Observadas:</span> corrige los datos y envíalas de nuevo a validación.
                 </>
               ) : (
                 <>
-                  <span className="font-bold text-text-main">Por validar:</span> revisa el expediente completo y apruébalo u obsérvalo.
+                  <span className="font-bold text-text-main">Por validar:</span> revisa el expediente completo y apruébalo. Si un acta digitalizada tiene un error, edítala ahí mismo; solo las del celular se observan.
                 </>
               )}
             </p>
             {activeTab === 'validar' && <Buscador value={searchTerm} onChange={setSearchTerm} placeholder="Buscar por N° de expediente o fiscalizador" />}
           </div>
+
+          {/* ACTAS ANULADAS (solo quien puede anular) */}
+          {activeTab === 'anuladas' &&
+            (!anuladas ? (
+              <EsqueletoTarjetas />
+            ) : anuladas.length === 0 ? (
+              <TodoAlDia titulo="Ninguna acta anulada" descripcion="Cuando se anule un acta, aparecerá aquí con su motivo." />
+            ) : (
+              <PanelTabla>
+                <Paginado items={anuladas}>
+                  {(enPagina) => (
+                    <div className="overflow-x-auto">
+                      <table className={TABLA.tabla}>
+                        <thead>
+                          <tr className={TABLA.encabezado}>
+                            <th className={TABLA.th}>Acta</th>
+                            <th className={TABLA.th}>Motivo</th>
+                            <th className={TABLA.th}>Anulada</th>
+                            <th className={TABLA.th}>Reemplazada por</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {enPagina.map((a) => (
+                            <tr key={a.intervencionId} className={TABLA.fila}>
+                              <td className={TABLA.td}>
+                                <div className="text-[14px] font-bold text-midnight-900">{a.numeroExpediente ?? a.correlativos.join(', ') ?? '—'}</div>
+                                <div className="text-[12px] text-text-muted">
+                                  {a.administrado ?? 'Administrado no identificado'} · acta del {formatearFecha(a.fechaActa)} · {a.fiscalizador}
+                                </div>
+                              </td>
+                              <td className={`${TABLA.td} text-text-secondary`}>{a.motivo}</td>
+                              <td className={`${TABLA.td} text-text-secondary`}>
+                                {formatearFechaHora(a.anuladaEn)}
+                                {a.anuladaPor && <div className="text-[12px] text-text-muted">{a.anuladaPor}</div>}
+                              </td>
+                              <td className={`${TABLA.td} text-text-secondary`}>{a.reemplazadaPor ?? '—'}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </Paginado>
+              </PanelTabla>
+            ))}
 
           {/* BANDEJA DE VALIDACIÓN */}
           {activeTab === 'validar' &&
@@ -311,6 +421,28 @@ export const ExpedientesView: React.FC = () => {
             ))}
         </div>
       )}
+
+      {/* Anular un acta: no se borra, queda como registro */}
+      <Modal
+        isOpen={!!anularModal}
+        onClose={() => setAnularModal(null)}
+        title={`Anular el acta${anularModal?.numero ? ` · ${anularModal.numero}` : ''}`}
+        maxWidth="520px"
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setAnularModal(null)} disabled={actionLoading}>
+              Cancelar
+            </Button>
+            <Button variant="danger" onClick={confirmarAnulacion} loading={actionLoading}>
+              Anular acta
+            </Button>
+          </>
+        }
+      >
+        <p className="text-[13px] text-text-secondary mt-0">El acta no se borra: queda como registro con su motivo, y sale de las bandejas. Solo quienes pueden anular la ven.</p>
+        <Textarea label="Motivo *" rows={3} value={anularMotivo} onChange={(e) => setAnularMotivo(e.target.value)} placeholder="Ej. Se registró dos veces / se reemplaza por otra acta" />
+        <Input label="Reemplazada por (opcional)" value={anularReemplazo} onChange={(e) => setAnularReemplazo(e.target.value)} placeholder="N° del acta que la reemplaza" />
+      </Modal>
 
       {/* Al aprobar: a quién pasa el expediente (Instrucción) */}
       <Modal
@@ -386,17 +518,25 @@ export const ExpedientesView: React.FC = () => {
         intervencionId={detalle?.intervencionId ?? null}
         numeroExpediente={detalle?.numeroExpediente}
         expedienteId={detalle?.expedienteId}
-        pie={
+        onEditar={(id) => {
+          setEditando({ intervencionId: id, numero: detalle?.numeroExpediente });
+          setDetalle(null);
+        }}
+        onAnular={puedeAnular ? (id) => setAnularModal({ intervencionId: id, numero: detalle?.numeroExpediente }) : undefined}
+        pie={(datos) =>
           detalle?.decidir ? (
             <>
-              <Button
-                variant="outline"
-                disabled={actionLoading}
-                onClick={() => setObservarModal({ isOpen: true, id: detalle.expedienteId, numero: detalle.numeroExpediente })}
-                className="border-danger! text-danger! hover:bg-danger-bg!"
-              >
-                Observar
-              </Button>
+              {/* Las actas digitalizadas se corrigen con "Editar acta"; solo las que vienen del celular se observan. */}
+              {!datos?.digitalizada && (
+                <Button
+                  variant="outline"
+                  disabled={actionLoading}
+                  onClick={() => setObservarModal({ isOpen: true, id: detalle.expedienteId, numero: detalle.numeroExpediente })}
+                  className="border-danger! text-danger! hover:bg-danger-bg!"
+                >
+                  Observar
+                </Button>
+              )}
               <Button
                 variant="success"
                 loading={actionLoading}

@@ -16,7 +16,11 @@ interface Props {
   /** Si se conoce, se muestra el checklist de completitud y el historial de correcciones (error material). */
   expedienteId?: string;
   /** Decisión de validación (aprobar / observar), fija abajo mientras se revisa. */
-  pie?: React.ReactNode;
+  pie?: React.ReactNode | ((datos: BundleIntervencion | null) => React.ReactNode);
+  /** Si se da, un acta digitalizada en oficina muestra "Editar acta" (se corrige en el mismo lugar, sin observarla). */
+  onEditar?: (intervencionId: string) => void;
+  /** Si se da, aparece "Anular acta" (solo para quien tiene la acción de anular). */
+  onAnular?: (intervencionId: string) => void;
 }
 
 const TIPO_ACTUACION: Record<string, string> = { EXHORTACION: 'Exhortación', CONSTATACION: 'Constatación', INICIA_PAS: 'Inicia PAS' };
@@ -48,7 +52,7 @@ const Subtitulo: React.FC<{ children: React.ReactNode; acciones?: React.ReactNod
  * para poder revisarlo sin perder la bandeja. Arriba, lo que decide la
  * validación (el checklist de completitud); el resto en secciones plegables.
  */
-export const ExpedienteDetallePanel: React.FC<Props> = ({ abierto, onClose, intervencionId, numeroExpediente, expedienteId, pie }) => {
+export const ExpedienteDetallePanel: React.FC<Props> = ({ abierto, onClose, intervencionId, numeroExpediente, expedienteId, pie, onEditar, onAnular }) => {
   const [data, setData] = useState<BundleIntervencion | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -112,7 +116,7 @@ export const ExpedienteDetallePanel: React.FC<Props> = ({ abierto, onClose, inte
       onClose={onClose}
       titulo={`Expediente ${numeroExpediente ?? (intervencionId ? intervencionId.slice(0, 8) : '')}`}
       subtitulo={data ? `${TIPO_ACTUACION[data.tipoActuacion] ?? data.tipoActuacion} · ${formatearFechaHora(data.fechaHoraInicio)}` : undefined}
-      pie={pie}
+      pie={typeof pie === 'function' ? pie(data) : pie}
       lateral={
         vista ? (
           <VisorDocumento key={vista.titulo} version={versionVista} titulo={vista.titulo} cargarPdf={vista.cargarPdf} cargarWord={vista.cargarWord} onDescargar={vista.descargar} onCerrar={() => setVista(null)} />
@@ -136,6 +140,32 @@ export const ExpedienteDetallePanel: React.FC<Props> = ({ abierto, onClose, inte
 
       {!loading && data && (
         <div>
+          {data.anulacion && (
+            <Alert type="warning">
+              <strong>Acta anulada</strong> el {formatearFechaHora(data.anulacion.en)}
+              {data.anulacion.porNombres ? ` por ${data.anulacion.porNombres}` : ''}. Motivo: {data.anulacion.motivo}
+              {data.anulacion.reemplazadaPor ? ` · Reemplazada por ${data.anulacion.reemplazadaPor}` : ''}
+            </Alert>
+          )}
+          {!data.anulacion && ((data.digitalizada && onEditar) || onAnular) && (
+            <div className="flex items-center justify-between gap-[12px] flex-wrap mb-[16px] py-[10px] px-[14px] rounded-md bg-bg-subtle border border-border-subtle">
+              <span className="text-[12.5px] text-text-secondary">
+                {data.digitalizada ? 'Acta digitalizada desde el papel: se corrige aquí mismo, sin observarla.' : 'Acta del celular: si hay un error, se observa para que el fiscalizador la corrija.'}
+              </span>
+              <div className="flex items-center gap-[8px]">
+                {data.digitalizada && onEditar && (
+                  <Button size="sm" variant="primary" onClick={() => onEditar(data.id)}>
+                    Editar acta
+                  </Button>
+                )}
+                {onAnular && (
+                  <Button size="sm" variant="danger" onClick={() => onAnular(data.id)}>
+                    Anular acta
+                  </Button>
+                )}
+              </div>
+            </div>
+          )}
           {/* Validación = revisar que esté completo (reunión). */}
           {expedienteId && <ChecklistValidacion key={versionVista} expedienteId={expedienteId} />}
 
@@ -157,7 +187,7 @@ export const ExpedienteDetallePanel: React.FC<Props> = ({ abierto, onClose, inte
                 {data.fiscalizador ? `${data.fiscalizador.nombres} · DNI ${data.fiscalizador.dni}` : 'No disponible'}
               </Dato>
               <Dato etiqueta="Medio">
-                {data.deviceId ? 'App de campo' : 'Ingreso en oficina'}
+                {data.deviceId ? 'App de campo' : data.digitalizada ? 'Acta digitalizada en oficina' : 'Ingreso en oficina'}
                 {data.deviceId && (
                   <span className="ml-[8px] text-[11px] font-normal text-text-muted" title="Código interno del celular">
                     Cód. celular {data.deviceId.slice(0, 8)}
