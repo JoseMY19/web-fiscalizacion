@@ -23,7 +23,7 @@ import { formatearFecha, formatearFechaHora } from '../../lib/fechas';
 
 import { Paginado } from '../../components/common/Paginacion';
 import { EntregarA } from '../../components/common/EntregarA';
-type Pestana = 'validar' | 'observadas' | 'digitalizar' | 'anuladas';
+type Pestana = 'validar' | 'digitalizar' | 'anuladas';
 
 /** Expediente abierto en el panel de detalle; `decidir` = viene de la bandeja y se puede aprobar u observar desde ahí. */
 interface DetalleAbierto {
@@ -84,13 +84,6 @@ export const ExpedientesView: React.FC = () => {
     }
   };
 
-  // Modal de Observación (SP2)
-  const [observarModal, setObservarModal] = useState<{ isOpen: boolean; id: string; numero: string }>({
-    isOpen: false,
-    id: '',
-    numero: '',
-  });
-  const [observacionesTexto, setObservacionesTexto] = useState('');
 
   // Al aprobar hay que decir a quién pasa el expediente (Instrucción). Se pide en un diálogo y se espera su respuesta.
   const [entrega, setEntrega] = useState<{ numero: string; resolver: (v: { destinatarioId: string; comentario: string } | null) => void } | null>(null);
@@ -166,26 +159,6 @@ export const ExpedientesView: React.FC = () => {
     } catch (err: any) {
       setMessage({ type: 'error', text: err.message || 'No se pudo aprobar el expediente.' });
       return false;
-    } finally {
-      setActionLoading(false);
-    }
-  };
-
-  const handleObservarSubmit = async () => {
-    if (!observacionesTexto.trim()) {
-      setMessage({ type: 'error', text: 'Debes ingresar el motivo de la observación.' });
-      return;
-    }
-    setActionLoading(true);
-    try {
-      await ExpedientesApi.observar(observarModal.id, observacionesTexto.trim());
-      setMessage({ type: 'success', text: `Expediente ${observarModal.numero} marcado como observado. Derivado a subsanación.` });
-      setObservarModal({ isOpen: false, id: '', numero: '' });
-      setObservacionesTexto('');
-      setDetalle(null);
-      cargar();
-    } catch (err: any) {
-      setMessage({ type: 'error', text: err.message || 'No se pudo observar el expediente.' });
     } finally {
       setActionLoading(false);
     }
@@ -278,10 +251,6 @@ export const ExpedientesView: React.FC = () => {
             <SegmentedTabs<Pestana>
               items={[
                 { clave: 'validar', etiqueta: 'Por validar', contador: loading ? undefined : expedientes.length },
-                // "Observadas" solo aparece si hay alguna (las actas digitalizadas se corrigen en el mismo lugar, no se observan).
-                ...(observadas.length > 0 || activeTab === 'observadas'
-                  ? [{ clave: 'observadas' as Pestana, etiqueta: 'Observadas', contador: observadas.length > 0 ? observadas.length : undefined, tono: 'danger' as const }]
-                  : []),
                 ...(puedeAnular ? [{ clave: 'anuladas' as Pestana, etiqueta: 'Anuladas', contador: anuladas ? anuladas.length : undefined }] : []),
               ]}
               activa={activeTab}
@@ -298,10 +267,6 @@ export const ExpedientesView: React.FC = () => {
               {activeTab === 'anuladas' ? (
                 <>
                   <span className="font-bold text-text-main">Anuladas:</span> actas que se anularon. No se borran: quedan como registro, con su motivo.
-                </>
-              ) : activeTab === 'observadas' ? (
-                <>
-                  <span className="font-bold text-text-main">Observadas:</span> corrige los datos y envíalas de nuevo a validación.
                 </>
               ) : (
                 <>
@@ -384,12 +349,7 @@ export const ExpedientesView: React.FC = () => {
                     }
                     acciones={[
                       { etiqueta: 'Aprobar', tono: 'ok', deshabilitada: actionLoading, onClick: () => handleAprobar(exp.id, exp.numeroExpediente) },
-                      {
-                        etiqueta: 'Observar',
-                        tono: 'peligro',
-                        deshabilitada: actionLoading,
-                        onClick: () => setObservarModal({ isOpen: true, id: exp.id, numero: exp.numeroExpediente }),
-                      },
+                      { etiqueta: 'Editar', deshabilitada: actionLoading, onClick: () => setEditando({ intervencionId: exp.intervencionId, numero: exp.numeroExpediente }) },
                       ...(!exp.fechaIngresoFisico
                         ? [{ etiqueta: 'Registrar ingreso físico', deshabilitada: actionLoading, onClick: () => handleIngresoFisico(exp.id, exp.numeroExpediente) }]
                         : []),
@@ -399,26 +359,30 @@ export const ExpedientesView: React.FC = () => {
               </div>
             ))}
 
-          {/* EXPEDIENTES OBSERVADOS */}
-          {activeTab === 'observadas' &&
-            (observadas.length === 0 ? (
-              <div className="rounded-lg bg-bg-card border border-dashed border-border-dark py-[24px] flex items-center justify-center min-h-[max(280px,calc(100vh-390px))]">
-                <TodoAlDia titulo="Sin expedientes observados" descripcion="No hay expedientes observados pendientes de corrección." />
-              </div>
-            ) : (
-              <div className="flex flex-col gap-[12px]">
-                <Paginado items={observadas}>{(enPagina) => <>{enPagina.map((obs, i) => (
-                  <TarjetaObservada
-                    key={obs.id}
-                    observada={obs}
-                    indice={i}
-                    onRevisar={() => setDetalle({ intervencionId: obs.intervencionId, expedienteId: obs.id, numeroExpediente: obs.numeroExpediente, decidir: false })}
-                    onCorregido={cargar}
-                    acciones={[{ etiqueta: 'Enviar a validación', deshabilitada: actionLoading, onClick: () => handleReenviarValidacion(obs) }]}
-                  />
-                ))}</>}</Paginado>
-              </div>
-            ))}
+          {/* Expedientes que quedaron observados antes: se corrigen con "Editar" y vuelven a validación */}
+          {activeTab === 'validar' && observadas.length > 0 && (
+            <div className="flex flex-col gap-[12px]">
+              <p className="text-[12.5px] text-text-muted m-0">
+                <span className="font-bold text-text-main">Observados antes:</span> ábrelos, corrígelos con "Editar acta" y vuelven solos a validación.
+              </p>
+              <Paginado items={observadas}>
+                {(enPagina) => (
+                  <>
+                    {enPagina.map((obs, i) => (
+                      <TarjetaObservada
+                        key={obs.id}
+                        observada={obs}
+                        indice={i}
+                        onRevisar={() => setDetalle({ intervencionId: obs.intervencionId, expedienteId: obs.id, numeroExpediente: obs.numeroExpediente, decidir: false })}
+                        onCorregido={cargar}
+                        acciones={[{ etiqueta: 'Enviar a validación', deshabilitada: actionLoading, onClick: () => handleReenviarValidacion(obs) }]}
+                      />
+                    ))}
+                  </>
+                )}
+              </Paginado>
+            </div>
+          )}
         </div>
       )}
 
@@ -483,34 +447,6 @@ export const ExpedientesView: React.FC = () => {
         )}
       </Modal>
 
-      {/* Modal para Observar (SP2) */}
-      <Modal
-        isOpen={observarModal.isOpen}
-        onClose={() => setObservarModal({ isOpen: false, id: '', numero: '' })}
-        title={`Observar Expediente: ${observarModal.numero}`}
-        footer={
-          <>
-            <Button variant="secondary" onClick={() => setObservarModal({ isOpen: false, id: '', numero: '' })}>
-              Cancelar
-            </Button>
-            <Button variant="danger" loading={actionLoading} onClick={handleObservarSubmit}>
-              Confirmar Observación
-            </Button>
-          </>
-        }
-      >
-        <p className="text-[13px] text-text-secondary mb-[14px]">
-          Indique de forma motivada los defectos formales o materiales subsanables del acta de fiscalización:
-        </p>
-        <Textarea
-          label="Detalle de Observaciones (Requerido)"
-          placeholder="Ej. Falta firma de testigo, error en numeración de predio o datos incompletos..."
-          value={observacionesTexto}
-          onChange={(e) => setObservacionesTexto(e.target.value)}
-          rows={4}
-        />
-      </Modal>
-
       {/* Panel de detalle: el expediente completo, con la decisión de validar a la mano */}
       <ExpedienteDetallePanel
         abierto={detalle !== null}
@@ -523,20 +459,9 @@ export const ExpedientesView: React.FC = () => {
           setDetalle(null);
         }}
         onAnular={puedeAnular ? (id) => setAnularModal({ intervencionId: id, numero: detalle?.numeroExpediente }) : undefined}
-        pie={(datos) =>
+        pie={() =>
           detalle?.decidir ? (
             <>
-              {/* Las actas digitalizadas se corrigen con "Editar acta"; solo las que vienen del celular se observan. */}
-              {!datos?.digitalizada && (
-                <Button
-                  variant="outline"
-                  disabled={actionLoading}
-                  onClick={() => setObservarModal({ isOpen: true, id: detalle.expedienteId, numero: detalle.numeroExpediente })}
-                  className="border-danger! text-danger! hover:bg-danger-bg!"
-                >
-                  Observar
-                </Button>
-              )}
               <Button
                 variant="success"
                 loading={actionLoading}

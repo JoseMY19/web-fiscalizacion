@@ -147,13 +147,13 @@ export const ExpedienteDetallePanel: React.FC<Props> = ({ abierto, onClose, inte
               {data.anulacion.reemplazadaPor ? ` · Reemplazada por ${data.anulacion.reemplazadaPor}` : ''}
             </Alert>
           )}
-          {!data.anulacion && ((data.digitalizada && onEditar) || onAnular) && (
+          {!data.anulacion && (onEditar || onAnular) && (
             <div className="flex items-center justify-between gap-[12px] flex-wrap mb-[16px] py-[10px] px-[14px] rounded-md bg-bg-subtle border border-border-subtle">
               <span className="text-[12.5px] text-text-secondary">
-                {data.digitalizada ? 'Acta digitalizada desde el papel: se corrige aquí mismo, sin observarla.' : 'Acta del celular: si hay un error, se observa para que el fiscalizador la corrija.'}
+                Si algo está mal, corrígelo aquí mismo: los cambios se guardan al instante y queda constancia.
               </span>
               <div className="flex items-center gap-[8px]">
-                {data.digitalizada && onEditar && (
+                {onEditar && (
                   <Button size="sm" variant="primary" onClick={() => onEditar(data.id)}>
                     Editar acta
                   </Button>
