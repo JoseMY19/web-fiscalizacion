@@ -1,6 +1,7 @@
 import React from 'react';
 import { Alert } from '../../components/common/Common';
 import { Seccion } from './campos';
+import { Miniatura } from './PasoFotos';
 import { ACTUACIONES, FormNuevaActa, fotosEsperadas, fotosFaltantes, tieneExhortacion, tieneFiscalizacion, tieneNotificacionCargo } from './tipos';
 import { formatearFechaHora } from '../../lib/fechas';
 
@@ -24,6 +25,7 @@ export const PasoResumen: React.FC<{ form: FormNuevaActa }> = ({ form }) => {
           <Fila etiqueta="Fiscalizador" valor={`${form.fiscalizadorNombres} (DNI ${form.fiscalizadorDni})`} />
           <Fila etiqueta="Administrado" valor={form.identificado ? `${form.nombresRazonSocial} (${form.tipoDocumento} ${form.numeroDocumento})` : 'No se identificó'} />
           {form.identificado && <Fila etiqueta="Domicilio" valor={form.domicilio} />}
+          {form.domicilioDni.trim() && <Fila etiqueta="Domicilio según DNI (PIDE)" valor={form.domicilioDni} />}
           <Fila etiqueta="Infracciones" valor={form.cuis.length ? form.cuis.map((c) => c.item.codigo).join(', ') : null} />
           {tieneExhortacion(form) && <Fila etiqueta="Acta de exhortación" valor={form.exhNumero} />}
           {tieneFiscalizacion(form) && <Fila etiqueta="Acta de fiscalización" valor={form.fisNumero} />}
@@ -40,9 +42,26 @@ export const PasoResumen: React.FC<{ form: FormNuevaActa }> = ({ form }) => {
           {form.valorizaciones.length > 0 && <Fila etiqueta="Valorización de obra" valor={form.valorizaciones.map((v) => v.numero).join(', ')} />}
           {form.adicionales.length > 0 && <Fila etiqueta="Retención / decomiso" valor={form.adicionales.map((a) => a.numero).join(', ')} />}
           <Fila etiqueta="Testigos" valor={form.testigos.length ? form.testigos.map((t) => t.nombre).join(', ') : null} />
+          <Fila etiqueta="Firmas dibujadas" valor={[form.firmaInspector && 'fiscalizador', form.firmaAdministrado && 'administrado'].filter(Boolean).join(' y ') || 'Ninguna (la firma está en la foto del papel)'} />
           <Fila etiqueta="Fotos adjuntas" valor={String(fotosEsperadas(form).reduce((n, x) => n + (form.fotos[x.tipo]?.length ?? 0), 0))} />
         </dl>
       </Seccion>
+      {fotosEsperadas(form).some((x) => (form.fotos[x.tipo]?.length ?? 0) > 0) && (
+        <Seccion titulo="Compara con el papel" descripcion="Estas son las fotos que adjuntaste. Tócalas para verlas en grande y compáralas con lo de arriba.">
+          {fotosEsperadas(form)
+            .filter((x) => (form.fotos[x.tipo]?.length ?? 0) > 0)
+            .map((x) => (
+              <div key={x.tipo} className="mb-[12px]">
+                <div className="text-[12px] font-bold text-text-secondary mb-[6px]">{x.etiqueta}</div>
+                <div className="flex gap-[8px] flex-wrap">
+                  {(form.fotos[x.tipo] ?? []).map((a, i) => (
+                    <Miniatura key={`${a.name}-${i}`} archivo={a} />
+                  ))}
+                </div>
+              </div>
+            ))}
+        </Seccion>
+      )}
       {faltan.length > 0 && (
         <Alert type="warning">
           Falta la foto de: <strong>{faltan.join(', ')}</strong>. Puedes registrar igual, pero el validador no podrá ver el documento hasta que se adjunte.
