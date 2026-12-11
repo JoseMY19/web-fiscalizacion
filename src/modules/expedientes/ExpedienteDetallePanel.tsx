@@ -225,7 +225,8 @@ export const ExpedienteDetallePanel: React.FC<Props> = ({ abierto, onClose, inte
             ) : (
               <p className="text-[13px] text-text-muted m-0">No hay datos del administrado en esta intervención.</p>
             )}
-            {expedienteId && (
+            {/* Con "Editar acta" disponible, la corrección de datos se hace ahí (todo en un solo lugar, con su motivo). */}
+            {expedienteId && !onEditar && (
               <div className="mt-[22px]">
                 <div className="flex items-center justify-between gap-[12px] flex-wrap mb-[12px] py-[10px] px-[14px] rounded-md bg-bg-subtle border border-border-subtle">
                   <span className="text-[12.5px] text-text-secondary">
@@ -243,7 +244,7 @@ export const ExpedienteDetallePanel: React.FC<Props> = ({ abierto, onClose, inte
             titulo="Actas y notificación de cargo"
             resumen={[nc && `NC N° ${nc.numeroCorrelativo}`, acta && `Acta N° ${acta.numeroCorrelativo}`].filter(Boolean).join(' · ') || undefined}
           >
-            {expedienteId && (
+            {expedienteId && !onEditar && (
               <div className="flex items-center justify-between gap-[12px] flex-wrap mb-[18px] py-[10px] px-[14px] rounded-md bg-bg-subtle border border-border-subtle">
                 <span className="text-[12.5px] text-text-secondary">
                   ¿Un dato del administrado o de la infracción está mal? Corrígelo y la vista previa del documento se actualiza. Queda registrado quién lo cambió y por qué.

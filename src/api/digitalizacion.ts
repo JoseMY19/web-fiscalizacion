@@ -46,6 +46,8 @@ export interface ActaDigitalizadaPayload {
   actasMedidaProvisional: Record<string, unknown>[];
   actasValorizacionObra: Record<string, unknown>[];
   actasAdicionales: Record<string, unknown>[];
+  /** Solo al corregir un acta ya guardada: por qué se cambia. */
+  motivoCambio?: string;
 }
 
 export type TipoFotoActa =

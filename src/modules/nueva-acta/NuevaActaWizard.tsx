@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { Alert, Button, Modal } from '../../components/common/Common';
+import { Alert, Button, Modal, Textarea } from '../../components/common/Common';
 import { VisorDocumento } from '../../components/common/VisorDocumento';
 import { useConfirm } from '../../context/ConfirmContext';
 import { DigitalizacionApi, TipoFotoActa } from '../../api/digitalizacion';
@@ -75,6 +75,8 @@ export const NuevaActaWizard: React.FC<Props> = ({ onCancelar, onRegistrado, mod
   const [progreso, setProgreso] = useState<string | null>(null);
   const [errorGuardado, setErrorGuardado] = useState<string | null>(null);
   const [registrada, setRegistrada] = useState<string | null>(null);
+  // Al corregir un acta hay que decir por qué (queda en la constancia, como en toda corrección de dato).
+  const [motivoCambio, setMotivoCambio] = useState('');
   const [documento, setDocumento] = useState<{ titulo: string; tipo: TipoActaDocumento; medida?: string } | null>(null);
   // El id se genera una sola vez: si el guardado se repite, el servidor lo reconoce y no duplica el acta.
   const idRef = useRef(intervencionId ?? generarUuid());
@@ -141,6 +143,10 @@ export const NuevaActaWizard: React.FC<Props> = ({ onCancelar, onRegistrado, mod
         return setErrores(e);
       }
     }
+    if (editando && motivoCambio.trim().length < 5) {
+      setPaso(pasos.length - 1);
+      return setErrores(['Indica por qué se corrige el acta (mínimo 5 caracteres).']);
+    }
     if (!limitado) {
       const faltan = fotosFaltantes(form);
       if (faltan.length > 0) {
@@ -160,7 +166,7 @@ export const NuevaActaWizard: React.FC<Props> = ({ onCancelar, onRegistrado, mod
       if (editando) {
         if (!creadaRef.current) {
           setProgreso('Guardando los cambios…');
-          const r = await DigitalizacionApi.editar(idRef.current, armarPayload(form, idRef.current));
+          const r = await DigitalizacionApi.editar(idRef.current, { ...armarPayload(form, idRef.current), motivoCambio: motivoCambio.trim() });
           creadaRef.current = true;
           setProgreso(null);
           if (!limitado) await subirFotos();
@@ -315,6 +321,15 @@ export const NuevaActaWizard: React.FC<Props> = ({ onCancelar, onRegistrado, mod
         {clave === 'actas' && <PasoActas form={form} onCambio={cambiar} />}
         {clave === 'fotos' && <PasoFotos form={form} onCambio={cambiar} />}
         {clave === 'revision' && <PasoResumen form={form} />}
+        {clave === 'revision' && editando && (
+          <Textarea
+            label="¿Por qué se corrige? *"
+            rows={2}
+            value={motivoCambio}
+            onChange={(e) => setMotivoCambio(e.target.value)}
+            placeholder="Ej. Error al transcribir el nombre del administrado"
+          />
+        )}
 
         <div className="flex justify-between items-center gap-[10px] pt-[20px] mt-[8px] border-t border-border flex-wrap">
           <Button variant="secondary" onClick={paso === 0 ? onCancelar : () => irA(paso - 1)} disabled={guardando}>
