@@ -9,20 +9,24 @@ interface Props {
   onCambio: (p: Partial<FormNuevaActa>) => void;
 }
 
-const Miniatura: React.FC<{ archivo: File; onQuitar: () => void }> = ({ archivo, onQuitar }) => {
+export const Miniatura: React.FC<{ archivo: File; onQuitar?: () => void }> = ({ archivo, onQuitar }) => {
   const url = useMemo(() => URL.createObjectURL(archivo), [archivo]);
   useEffect(() => () => URL.revokeObjectURL(url), [url]);
   return (
     <div className="relative w-[96px] h-[96px] rounded-sm overflow-hidden border border-border bg-bg-subtle">
-      <img src={url} alt={archivo.name} className="w-full h-full object-cover" />
-      <button
-        type="button"
-        onClick={onQuitar}
-        title="Quitar"
-        className="absolute top-[2px] right-[2px] w-[22px] h-[22px] rounded-full bg-black/60 text-white border-0 cursor-pointer text-[13px] leading-none"
-      >
-        ×
-      </button>
+      <a href={url} target="_blank" rel="noreferrer" title="Abrir en grande">
+        <img src={url} alt={archivo.name} className="w-full h-full object-cover" />
+      </a>
+      {onQuitar && (
+        <button
+          type="button"
+          onClick={onQuitar}
+          title="Quitar"
+          className="absolute top-[2px] right-[2px] w-[22px] h-[22px] rounded-full bg-black/60 text-white border-0 cursor-pointer text-[13px] leading-none"
+        >
+          ×
+        </button>
+      )}
     </div>
   );
 };
@@ -51,6 +55,7 @@ export const PasoFotos: React.FC<Props> = ({ form, onCambio }) => {
               <div className="text-[13px] font-bold text-text-main">
                 {x.etiqueta}
                 {x.principal && <span className="text-text-muted font-normal"> · recomendada</span>}
+                {(form.fotosGuardadas[x.tipo] ?? 0) > 0 && <span className="text-success font-normal"> · ya hay {form.fotosGuardadas[x.tipo]} guardada(s)</span>}
               </div>
               <label className="inline-flex">
                 <input type="file" accept="image/*" multiple className="hidden" onChange={(e) => { agregar(x.tipo, e.target.files); e.target.value = ''; }} />

@@ -1,6 +1,7 @@
 import React from 'react';
 import { Alert } from '../../components/common/Common';
 import { Seccion } from './campos';
+import { Miniatura } from './PasoFotos';
 import { ACTUACIONES, FormNuevaActa, fotosEsperadas, fotosFaltantes, tieneExhortacion, tieneFiscalizacion, tieneNotificacionCargo } from './tipos';
 import { formatearFechaHora } from '../../lib/fechas';
 
@@ -43,6 +44,22 @@ export const PasoResumen: React.FC<{ form: FormNuevaActa }> = ({ form }) => {
           <Fila etiqueta="Fotos adjuntas" valor={String(fotosEsperadas(form).reduce((n, x) => n + (form.fotos[x.tipo]?.length ?? 0), 0))} />
         </dl>
       </Seccion>
+      {fotosEsperadas(form).some((x) => (form.fotos[x.tipo]?.length ?? 0) > 0) && (
+        <Seccion titulo="Compara con el papel" descripcion="Estas son las fotos que adjuntaste. Tócalas para verlas en grande y compáralas con lo de arriba.">
+          {fotosEsperadas(form)
+            .filter((x) => (form.fotos[x.tipo]?.length ?? 0) > 0)
+            .map((x) => (
+              <div key={x.tipo} className="mb-[12px]">
+                <div className="text-[12px] font-bold text-text-secondary mb-[6px]">{x.etiqueta}</div>
+                <div className="flex gap-[8px] flex-wrap">
+                  {(form.fotos[x.tipo] ?? []).map((a, i) => (
+                    <Miniatura key={`${a.name}-${i}`} archivo={a} />
+                  ))}
+                </div>
+              </div>
+            ))}
+        </Seccion>
+      )}
       {faltan.length > 0 && (
         <Alert type="warning">
           Falta la foto de: <strong>{faltan.join(', ')}</strong>. Puedes registrar igual, pero el validador no podrá ver el documento hasta que se adjunte.

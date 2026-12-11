@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Input, Select } from '../../components/common/Common';
 import { DigitalizacionApi, OrigenActa } from '../../api/digitalizacion';
 import { Columnas, Opciones, Seccion } from './campos';
@@ -9,12 +9,17 @@ interface Props {
   onCambio: (p: Partial<FormNuevaActa>) => void;
 }
 
-export const PasoDatos: React.FC<Props> = ({ form, onCambio }) => {
+/** Fiscalizador que levantó el acta en papel. Se usa al registrar y también al corregir (puede cambiar su nombre o DNI). */
+export const SeccionFiscalizador: React.FC<Props> = ({ form, onCambio }) => {
   const [busqueda, setBusqueda] = useState<string | null>(null);
+  // Solo se busca cuando el DNI cambia: al corregir, no se pisa el nombre que la persona acaba de escribir.
+  const ultimoDniBuscado = useRef(form.fiscalizadorDni.trim());
 
   const buscarFiscalizador = async () => {
     const dni = form.fiscalizadorDni.trim();
     if (!/^\d{8}$/.test(dni)) return setBusqueda(null);
+    if (dni === ultimoDniBuscado.current) return;
+    ultimoDniBuscado.current = dni;
     setBusqueda('Buscando…');
     try {
       const r = await DigitalizacionApi.consultarFiscalizador(dni);
@@ -29,6 +34,28 @@ export const PasoDatos: React.FC<Props> = ({ form, onCambio }) => {
     }
   };
 
+  return (
+    <Seccion titulo="Fiscalizador que levantó el acta" descripcion="Tal como figura en el papel. Si todavía no tiene cuenta, queda registrado sin acceso.">
+        <Columnas>
+          <Input
+            label="DNI *"
+            className="font-mono"
+            maxLength={12}
+            value={form.fiscalizadorDni}
+            onChange={(e) => {
+              setBusqueda(null);
+              onCambio({ fiscalizadorDni: e.target.value });
+            }}
+            onBlur={buscarFiscalizador}
+            helperText={busqueda ?? undefined}
+          />
+          <Input label="Nombres y apellidos *" value={form.fiscalizadorNombres} onChange={(e) => onCambio({ fiscalizadorNombres: e.target.value })} />
+        </Columnas>
+    </Seccion>
+  );
+};
+
+export const PasoDatos: React.FC<Props> = ({ form, onCambio }) => {
   return (
     <>
       <Seccion titulo="¿Qué hizo el fiscalizador?" descripcion="Es lo que dice el acta en papel.">
@@ -74,23 +101,7 @@ export const PasoDatos: React.FC<Props> = ({ form, onCambio }) => {
         />
       </Seccion>
 
-      <Seccion titulo="Fiscalizador que levantó el acta" descripcion="Tal como figura en el papel. Si todavía no tiene cuenta, queda registrado sin acceso.">
-        <Columnas>
-          <Input
-            label="DNI *"
-            className="font-mono"
-            maxLength={12}
-            value={form.fiscalizadorDni}
-            onChange={(e) => {
-              setBusqueda(null);
-              onCambio({ fiscalizadorDni: e.target.value });
-            }}
-            onBlur={buscarFiscalizador}
-            helperText={busqueda ?? undefined}
-          />
-          <Input label="Nombres y apellidos *" value={form.fiscalizadorNombres} onChange={(e) => onCambio({ fiscalizadorNombres: e.target.value })} />
-        </Columnas>
-      </Seccion>
+      <SeccionFiscalizador form={form} onCambio={onCambio} />
     </>
   );
 };
